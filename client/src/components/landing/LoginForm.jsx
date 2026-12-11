@@ -6,6 +6,7 @@ import { FcGoogle } from "react-icons/fc";
 import { FiEye, FiEyeOff, FiMail, FiLock, FiX } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import Popup from "../common/Popup";
+import { apiUrl } from "../../utils/api";
 
 const LoginForm = () => {
   const navigate  = useNavigate();
@@ -73,7 +74,7 @@ const LoginForm = () => {
     setForgotLoading(true);
     try {
       const res = await axios.post(
-        "https://skillssync-a4r9.onrender.com/api/auth/forgot-password",
+        apiUrl("/api/auth/forgot-password"),
         { email: forgotEmail, newPassword: forgotNewPwd, confirmPassword: forgotConfirmPwd }
       );
       if (res.data.success) {
@@ -100,7 +101,7 @@ const LoginForm = () => {
     setLoading(true);
     try {
       const res = await axios.post(
-        "https://skillssync-a4r9.onrender.com/api/auth/login",
+        apiUrl("/api/auth/login"),
         { email, password },
         { withCredentials: true }
       );

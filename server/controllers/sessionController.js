@@ -1,6 +1,7 @@
 const Session = require('../models/Session');
 const Conversation = require('../models/Conversation');
 const { createNotification } = require('./notificationController');
+const { syncStudentCourseProgress } = require('../utils/certificateService');
 
 const createSession = async (req, res) => {
   try {
@@ -22,6 +23,10 @@ const createSession = async (req, res) => {
       duration,
       meetingLink
     });
+
+    await syncStudentCourseProgress(studentId).catch((e) =>
+      console.error('syncStudentCourseProgress error:', e.message)
+    );
 
     await createNotification({
       userId:     studentId,
@@ -70,6 +75,13 @@ const updateSessionStatus = async (req, res) => {
       { new: true }
     );
     if (!session) return res.status(404).json({ success: false, message: 'Session not found' });
+
+    if (status === 'completed' && session.student) {
+      await syncStudentCourseProgress(session.student).catch((e) =>
+        console.error('syncStudentCourseProgress error:', e.message)
+      );
+    }
+
     res.json({ success: true, session });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

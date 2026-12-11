@@ -16,6 +16,7 @@ import {
 import { FcGoogle } from "react-icons/fc";
 import logo from "../../assets/Logo.png";
 import { Link, useNavigate } from "react-router-dom";
+import { apiUrl } from "../../utils/api";
 
 const CreateAccountForm = () => {
   const skillOptions = [
@@ -103,7 +104,7 @@ const CreateAccountForm = () => {
     try {
       setLoading(true);
       const { data } = await axios.post(
-        "https://skillssync-a4r9.onrender.com/api/auth/register",
+        apiUrl("/api/auth/register"),
         { name, email, password, role, qualification, experience, skills, bio },
         { withCredentials: true }
       );

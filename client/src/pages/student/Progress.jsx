@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import axios from "axios";
 import {
     RiBarChartLine,
@@ -12,7 +12,12 @@ import {
     RiCloseLine,
     RiArrowRightLine,
     RiLoader4Line,
+    RiAwardLine,
+    RiLockLine,
+    RiEyeLine,
 } from "react-icons/ri";
+import CertificatePreviewModal from "../../components/certificates/CertificatePreviewModal";
+import { apiUrl } from "../../utils/api";
 
 import "../../styles/Student/Progress.css";
 
@@ -25,9 +30,9 @@ const Progress = () => {
     ===================================================== */
 
     const [selectedSkill, setSelectedSkill]   = useState(null);
+    const [previewCert, setPreviewCert]       = useState(null);
     const [loading, setLoading]               = useState(true);
     const [skillProgress, setSkillProgress]   = useState([]);
-    const [recentActivity, setRecentActivity] = useState([]);
     const [stats, setStats]                   = useState({
         overallProgress: 0,
         skillsCount: 0,
@@ -35,72 +40,67 @@ const Progress = () => {
         sessionsCompleted: 0,
     });
 
-    useEffect(() => { fetchProgress(); }, []);
+    useEffect(() => {
+        let active = true;
+        const fetchProgress = async () => {
+            try {
+                const [progressRes, sessionsRes, testStatsRes] = await Promise.all([
+                    axios.get(apiUrl("/api/certificates/my-progress"), { withCredentials: true }),
+                    axios.get(apiUrl("/api/sessions/mine"), { withCredentials: true }),
+                    axios.get(apiUrl("/api/tests/stats"), { withCredentials: true }),
+                ]);
+                if (!active) return;
 
-    const fetchProgress = async () => {
-        setLoading(true);
-        try {
-            const [sessionsRes, testStatsRes, testAttemptsRes] = await Promise.all([
-                axios.get("https://skillssync-a4r9.onrender.com/api/sessions/mine", { withCredentials: true }),
-                axios.get("https://skillssync-a4r9.onrender.com/api/tests/stats", { withCredentials: true }),
-                // We'll use sessions for recent activity
-                axios.get("https://skillssync-a4r9.onrender.com/api/sessions/mine", { withCredentials: true }),
-            ]);
+                const serverCourses = progressRes.data.courses || [];
+                const sessions = sessionsRes.data.sessions || [];
 
-            const sessions  = sessionsRes.data.sessions  || [];
+                const skillArr = serverCourses.map((c, idx) => {
+                    const matchingSessions = sessions.filter(
+                        (s) => (s.skill || s.title || "").trim().toLowerCase() === c.courseName.trim().toLowerCase()
+                    );
+                    const totalHours = matchingSessions.reduce(
+                        (acc, s) => acc + (parseInt(s.duration) || 60) / 60,
+                        0
+                    );
+                    return {
+                        id: c._id || idx + 1,
+                        name: c.courseName,
+                        sessions: c.completedSessions,
+                        totalSessions: c.totalSessions,
+                        hours: Math.round(totalHours * 10) / 10,
+                        tests: c.passedTests,
+                        progress: c.progressPercentage,
+                        remainingPercentage: c.remainingPercentage,
+                        unlocked: c.unlocked,
+                        lockMessage: c.lockMessage,
+                        certificate: c.certificate,
+                        color: SKILL_COLORS[idx % SKILL_COLORS.length],
+                    };
+                });
 
-            // Build skill progress from sessions
-            const skillMap = {};
-            sessions.forEach(s => {
-                const skill = s.skill || s.title || "General";
-                if (!skillMap[skill]) {
-                    skillMap[skill] = { sessions: 0, hours: 0, tests: 0 };
-                }
-                skillMap[skill].sessions++;
-                skillMap[skill].hours += (parseInt(s.duration) || 60) / 60;
-            });
+                const testStats = testStatsRes.data?.stats || testStatsRes.data || {};
+                const sessionsCompleted = sessions.filter(s => s.status === "completed").length;
+                const testsCompleted    = testStats.passed || 0;
+                const overallProgress   = skillArr.length > 0
+                    ? Math.round(skillArr.reduce((s, sk) => s + sk.progress, 0) / skillArr.length)
+                    : 0;
 
-            // Build per-skill progress (each session = 10% towards that skill, max 100)
-            const skillArr = Object.entries(skillMap).map(([name, data], idx) => ({
-                id: idx + 1,
-                name,
-                sessions: data.sessions,
-                hours: Math.round(data.hours * 10) / 10,
-                tests: data.tests,
-                progress: Math.min(100, data.sessions * 10),
-                color: SKILL_COLORS[idx % SKILL_COLORS.length],
-            }));
-
-            const testStats = testStatsRes.data || {};
-            const sessionsCompleted = sessions.filter(s => s.status === "completed").length;
-            const testsCompleted    = testStats.passed || 0;
-            const overallProgress   = skillArr.length > 0
-                ? Math.round(skillArr.reduce((s, sk) => s + sk.progress, 0) / skillArr.length)
-                : 0;
-
-            // Recent activity from sessions (last 5)
-            const recent = sessions.slice(0, 5).map((s, i) => ({
-                id: s._id || i,
-                title: `${s.status === "completed" ? "Completed" : "Scheduled"} ${s.skill || s.title || "Session"} with ${s.mentor?.name || "Mentor"}`,
-                time: new Date(s.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
-                icon: s.status === "completed" ? <RiCheckboxCircleLine /> : <RiBookOpenLine />,
-                type: s.status === "completed" ? "success" : "learning",
-            }));
-
-            setSkillProgress(skillArr);
-            setRecentActivity(recent);
-            setStats({
-                overallProgress,
-                skillsCount: skillArr.length,
-                testsCompleted,
-                sessionsCompleted,
-            });
-        } catch (err) {
-            console.error("Progress fetch error:", err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+                setSkillProgress(skillArr);
+                setStats({
+                    overallProgress,
+                    skillsCount: skillArr.length,
+                    testsCompleted,
+                    sessionsCompleted,
+                });
+            } catch (err) {
+                console.error("Progress fetch error:", err.message);
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
+        fetchProgress();
+        return () => { active = false; };
+    }, []);
 
     const { overallProgress, skillsCount, testsCompleted, sessionsCompleted } = stats;
 
@@ -316,7 +316,12 @@ const Progress = () => {
                                         </strong>
 
                                         <span>
-                                            {skill.sessions} learning sessions
+                                            {skill.sessions} completed sessions ·{" "}
+                                            {skill.unlocked ? (
+                                                <span style={{ color: "#34d399", fontWeight: 600 }}>Certificate Unlocked</span>
+                                            ) : (
+                                                <span style={{ color: "#94a3b8" }}>{skill.remainingPercentage}% to unlock certificate</span>
+                                            )}
                                         </span>
 
                                     </div>
@@ -605,6 +610,53 @@ const Progress = () => {
                         </div>
 
 
+                        {/* Certificate Unlock Status */}
+                        <div style={{
+                            marginTop: "1rem",
+                            marginBottom: "1rem",
+                            padding: "0.9rem 1rem",
+                            borderRadius: 12,
+                            background: selectedSkill.unlocked ? "rgba(16,185,129,0.12)" : "rgba(139,92,246,0.08)",
+                            border: selectedSkill.unlocked ? "1px solid rgba(16,185,129,0.35)" : "1px solid rgba(139,92,246,0.25)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: "0.75rem",
+                            flexWrap: "wrap",
+                        }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                                {selectedSkill.unlocked ? (
+                                    <RiAwardLine size={22} color="#34d399" />
+                                ) : (
+                                    <RiLockLine size={20} color="#a78bfa" />
+                                )}
+                                <div>
+                                    <div style={{ fontWeight: 700, fontSize: "0.9rem" }}>
+                                        {selectedSkill.unlocked ? "Certificate Unlocked!" : "Certificate Locked"}
+                                    </div>
+                                    <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>
+                                        {selectedSkill.unlocked
+                                            ? `Certificate ID: ${selectedSkill.certificate?.certificateId}`
+                                            : `Complete 80% of this course to unlock your certificate (${selectedSkill.remainingPercentage}% remaining).`}
+                                    </div>
+                                </div>
+                            </div>
+                            {selectedSkill.unlocked && selectedSkill.certificate && (
+                                <button
+                                    type="button"
+                                    className="btn-primary"
+                                    style={{ padding: "0.45rem 0.9rem", fontSize: "0.8rem" }}
+                                    onClick={() => {
+                                        const cert = selectedSkill.certificate;
+                                        closeSkillDetails();
+                                        setPreviewCert(cert);
+                                    }}
+                                >
+                                    <RiEyeLine /> View / Download
+                                </button>
+                            )}
+                        </div>
+
                         <button
                             type="button"
                             className="skill-details-done-btn"
@@ -618,6 +670,12 @@ const Progress = () => {
                 </div>
 
             )}
+
+            <CertificatePreviewModal
+                open={Boolean(previewCert)}
+                certificate={previewCert}
+                onClose={() => setPreviewCert(null)}
+            />
 
         </div>
     );

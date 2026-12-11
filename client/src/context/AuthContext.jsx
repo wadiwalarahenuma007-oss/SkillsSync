@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
+import { apiUrl } from "../utils/api";
 
 const AuthContext = createContext();
 
@@ -12,7 +13,7 @@ export const AuthProvider = ({ children }) => {
     const fetchUser = async () => {
         try {
             const res = await axios.get(
-                "https://skillssync-a4r9.onrender.com/api/auth/profile",
+                apiUrl("/api/auth/profile"),
                 { withCredentials: true }
             );
             setUser(res.data.user);

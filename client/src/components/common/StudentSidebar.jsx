@@ -13,7 +13,8 @@ import {
     RiDashboardLine, RiUserLine, RiSearchLine, RiTeamLine,
     RiExchangeLine, RiMessage3Line, RiCoinLine, RiBellLine,
     RiCalendarLine, RiFileListLine, RiBarChartLine, RiLogoutBoxLine,
-    RiMoonLine, RiSunLine, RiCloseLine, RiShieldStarLine,RiUserStarLine
+    RiMoonLine, RiSunLine, RiCloseLine, RiShieldStarLine, RiUserStarLine,
+    RiAwardLine,
 } from 'react-icons/ri';
 
 const studentLinks = [
@@ -29,6 +30,7 @@ const studentLinks = [
     { to: '/sessions', icon: <RiCalendarLine />, label: 'Sessions' },
     { to: '/tests', icon: <RiFileListLine />, label: 'Tests' },
     { to: '/progress', icon: <RiBarChartLine />, label: 'Progress' },
+    { to: '/certificates', icon: <RiAwardLine />, label: 'Certificates' },
     // { to: '/membership', icon: <RiShieldStarLine />, label: 'Premium 👑' },
 ];
 const StudentSidebar = ({ isOpen, onClose }) => {

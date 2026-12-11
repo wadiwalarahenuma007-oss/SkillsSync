@@ -9,7 +9,9 @@ import {
   RiRefreshLine,
   RiMailLine,
   RiTimeLine,
+  RiBarChartLine,
 } from "react-icons/ri";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 
 export default function MyStudents() {
   const [students,  setStudents]  = useState([]);
@@ -17,13 +19,16 @@ export default function MyStudents() {
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState("");
   const [search,    setSearch]    = useState("");
+  const [progressEdits, setProgressEdits] = useState({});
+  const [savingId, setSavingId] = useState(null);
+  const [progressMsg, setProgressMsg] = useState("");
 
   /* ── Fetch accepted students ── */
   const fetchStudents = async () => {
     setLoading(true);
     setError("");
     try {
-      const res = await axios.get("https://skillssync-a4r9.onrender.com/api/mentor/students", {
+      const res = await axios.get(apiUrl("/api/mentor/students"), {
         withCredentials: true,
       });
       setStudents(res.data.students  || []);
@@ -50,7 +55,33 @@ export default function MyStudents() {
   /* ── Avatar helper ── */
   const avatarSrc = (pic) => {
     if (!pic) return null;
-    return pic.startsWith("http") ? pic : `https://skillssync-a4r9.onrender.com${pic}`;
+    return resolveAssetUrl(pic);
+  };
+
+  const handleUpdateCourseProgress = async (item) => {
+    const pct = progressEdits[item._id];
+    if (pct === undefined || pct === "") return;
+    setSavingId(item._id);
+    setProgressMsg("");
+    try {
+      const { data } = await axios.put(
+        apiUrl(`/api/mentor/students/${item.student._id}/progress`),
+        {
+          courseName: item.skill || "Mentorship",
+          progressPercentage: Number(pct),
+        },
+        { withCredentials: true }
+      );
+      setProgressMsg(
+        data.certificate
+          ? `Updated ${item.student.name}'s progress to ${data.progress.progressPercentage}% — Certificate ${data.certificate.certificateId} unlocked!`
+          : `Updated ${item.student.name}'s progress to ${data.progress?.progressPercentage ?? pct}%.`
+      );
+    } catch (err) {
+      setProgressMsg(err.response?.data?.message || "Failed to update progress.");
+    } finally {
+      setSavingId(null);
+    }
   };
 
   /* ── Date formatter ── */
@@ -113,6 +144,12 @@ export default function MyStudents() {
           <p>New This Week</p>
         </div>
       </div>
+
+      {progressMsg && (
+        <div className="card" style={{ marginBottom: "1rem", padding: "0.75rem 1rem", borderColor: "rgba(139,92,246,0.4)" }}>
+          {progressMsg}
+        </div>
+      )}
 
       {/* Students Grid */}
       <div className="students-list-section">
@@ -177,6 +214,37 @@ export default function MyStudents() {
                         {item.acceptedAt ? fmtDate(item.acceptedAt) : "—"}
                       </span>
                     </div>
+                  </div>
+
+                  <div style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      placeholder="Progress %"
+                      value={progressEdits[item._id] ?? ""}
+                      onChange={(e) =>
+                        setProgressEdits((p) => ({ ...p, [item._id]: e.target.value }))
+                      }
+                      style={{
+                        width: 105,
+                        padding: "0.35rem 0.55rem",
+                        borderRadius: 8,
+                        border: "1px solid rgba(139,92,246,0.3)",
+                        background: "rgba(255,255,255,0.05)",
+                        color: "inherit",
+                        fontSize: "0.8rem",
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: "0.35rem 0.7rem", fontSize: "0.78rem" }}
+                      disabled={savingId === item._id}
+                      onClick={() => handleUpdateCourseProgress(item)}
+                    >
+                      <RiBarChartLine /> {savingId === item._id ? "Saving..." : "Set Progress"}
+                    </button>
                   </div>
 
                 </div>

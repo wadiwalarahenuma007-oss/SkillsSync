@@ -1,6 +1,7 @@
 const Test = require('../models/Test');
 const TestAttempt = require('../models/TestAttempt');
 const earnCoins = require('../utils/earnCoins');
+const { syncStudentCourseProgress } = require('../utils/certificateService');
 
 const createTest = async (req, res) => {
   try {
@@ -106,6 +107,12 @@ const submitAttempt = async (req, res) => {
       passed,
       coinsEarned
     });
+
+    if (passed) {
+      await syncStudentCourseProgress(studentId).catch((e) =>
+        console.error('syncStudentCourseProgress error:', e.message)
+      );
+    }
 
     res.json({ success: true, score: correct, percentage, passed, coinsEarned, correct, total, results });
   } catch (err) {

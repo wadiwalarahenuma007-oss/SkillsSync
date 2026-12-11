@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from "../../context/AuthContext";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { RiSearchLine, RiTeamLine, RiExchangeLine, RiCoinLine, RiCalendarLine, RiBarChartLine, RiFireLine, RiUserLine, RiArrowUpLine, RiArrowDownLine } from 'react-icons/ri';
+import { RiSearchLine, RiTeamLine, RiExchangeLine, RiCoinLine, RiCalendarLine, RiBarChartLine, RiAwardLine, RiLockLine, RiEyeLine, RiDownload2Line, RiShieldCheckLine, RiAlertLine } from 'react-icons/ri';
+import CertificatePreviewModal from '../../components/certificates/CertificatePreviewModal';
+import { apiUrl } from '../../utils/api';
 import "../../styles/Student/Dashboard.css";
 const weeklyData = [
   { day: 'Mon', sessions: 0, coins: 0 }, { day: 'Tue', sessions: 0, coins: 0 },
@@ -21,41 +23,46 @@ const StudentDashboard = () => {
   const [realStats, setRealStats]     = useState({ requests: 0, sessions: 0, notifications: 0 });
   const [topMentors, setTopMentors]   = useState([]);
   const [recentNotifs, setRecentNotifs] = useState([]);
-  const [dataLoading, setDataLoading] = useState(true);
+  const [courseCerts, setCourseCerts] = useState([]);
+  const [previewCert, setPreviewCert] = useState(null);
 
   useEffect(() => {
     if (!user) return;
+    let active = true;
+    const fetchDashboardData = async () => {
+      try {
+        const [reqRes, sessRes, mentorsRes, notifsRes, certRes] = await Promise.allSettled([
+          axios.get(apiUrl("/api/requests/mine"), { withCredentials: true }),
+          axios.get(apiUrl("/api/sessions/mine"), { withCredentials: true }),
+          axios.get(apiUrl("/api/mentors?limit=3"), { withCredentials: true }),
+          axios.get(apiUrl("/api/notifications"), { withCredentials: true }),
+          axios.get(apiUrl("/api/certificates/my-progress"), { withCredentials: true }),
+        ]);
+        if (!active) return;
+
+        const requests = reqRes.status === "fulfilled" ? (reqRes.value.data.requests || []) : [];
+        const sessions = sessRes.status === "fulfilled" ? (sessRes.value.data.sessions || []) : [];
+        const mentors  = mentorsRes.status === "fulfilled" ? (mentorsRes.value.data.mentors || []) : [];
+        const notifs   = notifsRes.status === "fulfilled" ? (notifsRes.value.data.notifications || []) : [];
+        const courses  = certRes.status === "fulfilled" ? (certRes.value.data.courses || []) : [];
+
+        setRealStats({
+          requests:      requests.length,
+          sessions:      sessions.filter(s => s.status === "completed").length,
+          notifications: notifs.filter(n => !n.isRead).length,
+        });
+        setTopMentors(mentors.slice(0, 3));
+        setRecentNotifs(notifs.slice(0, 5));
+        setCourseCerts(courses);
+      } catch (err) {
+        console.error("Dashboard fetch error:", err.message);
+      }
+    };
     fetchDashboardData();
+    return () => {
+      active = false;
+    };
   }, [user]);
-
-  const fetchDashboardData = async () => {
-    setDataLoading(true);
-    try {
-      const [reqRes, sessRes, mentorsRes, notifsRes] = await Promise.allSettled([
-        axios.get("https://skillssync-a4r9.onrender.com/api/requests/mine", { withCredentials: true }),
-        axios.get("https://skillssync-a4r9.onrender.com/api/sessions/mine", { withCredentials: true }),
-        axios.get("https://skillssync-a4r9.onrender.com/api/mentors?limit=3", { withCredentials: true }),
-        axios.get("https://skillssync-a4r9.onrender.com/api/notifications", { withCredentials: true }),
-      ]);
-
-      const requests = reqRes.status === "fulfilled" ? (reqRes.value.data.requests || []) : [];
-      const sessions = sessRes.status === "fulfilled" ? (sessRes.value.data.sessions || []) : [];
-      const mentors  = mentorsRes.status === "fulfilled" ? (mentorsRes.value.data.mentors || []) : [];
-      const notifs   = notifsRes.status === "fulfilled" ? (notifsRes.value.data.notifications || []) : [];
-
-      setRealStats({
-        requests:      requests.length,
-        sessions:      sessions.filter(s => s.status === "completed").length,
-        notifications: notifs.filter(n => !n.isRead).length,
-      });
-      setTopMentors(mentors.slice(0, 3));
-      setRecentNotifs(notifs.slice(0, 5));
-    } catch (err) {
-      console.error("Dashboard fetch error:", err.message);
-    } finally {
-      setDataLoading(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -251,6 +258,106 @@ const StudentDashboard = () => {
         </div>
       </div>
 
+      {/* My Certificates Section */}
+      <div className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <RiAwardLine size={20} color="#a78bfa" />
+            <h3 style={{ fontWeight: 700, margin: 0, fontSize: '1.05rem' }}>My Certificates</h3>
+          </div>
+          <Link to="/certificates" style={{ fontSize: '0.8rem', color: '#a78bfa', textDecoration: 'none' }}>View All Certificates →</Link>
+        </div>
+
+        {courseCerts.length === 0 ? (
+          <p style={{ color: '#64748b', fontSize: '0.85rem', margin: 0 }}>
+            Complete 80% of any course to unlock your official SkillSync certificate.
+          </p>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+            {courseCerts.slice(0, 4).map((course) => {
+              const cert = course.certificate;
+              if (course.unlocked && cert) {
+                const isRevoked = cert.verificationStatus === 'revoked';
+                return (
+                  <div
+                    key={cert.certificateId}
+                    style={{
+                      padding: '1rem',
+                      borderRadius: '0.875rem',
+                      border: isRevoked ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(139,92,246,0.3)',
+                      background: 'rgba(139,92,246,0.06)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#a78bfa' }}>{cert.certificateId}</span>
+                        {isRevoked ? (
+                          <span className="badge badge-red"><RiAlertLine /> Revoked</span>
+                        ) : (
+                          <span className="badge badge-green"><RiShieldCheckLine /> Valid</span>
+                        )}
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', marginTop: '0.35rem' }}>{cert.courseName}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+                        Issued {new Date(cert.issueDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        style={{ flex: 1, justifyContent: 'center', padding: '0.45rem 0.7rem', fontSize: '0.78rem' }}
+                        onClick={() => setPreviewCert(cert)}
+                      >
+                        <RiEyeLine /> View
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ padding: '0.45rem 0.7rem', fontSize: '0.78rem' }}
+                        onClick={() => setPreviewCert(cert)}
+                      >
+                        <RiDownload2Line /> Download
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div
+                  key={course.courseKey}
+                  style={{
+                    padding: '1rem',
+                    borderRadius: '0.875rem',
+                    border: '1px solid var(--border-color)',
+                    background: 'rgba(148,163,184,0.05)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.55rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span className="badge badge-gray"><RiLockLine /> Locked</span>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#a78bfa' }}>{course.progressPercentage}%</span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{course.courseName}</div>
+                  <div className="progress-bar">
+                    <div className="progress-fill" style={{ width: `${course.progressPercentage}%` }} />
+                  </div>
+                  <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                    {course.remainingPercentage}% more needed to unlock certificate
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Quick actions */}
       <div className="card">
         <h3 style={{ fontWeight: 700, margin: '0 0 1.25rem', fontSize: '1rem' }}>⚡ Quick Actions</h3>
@@ -260,6 +367,7 @@ const StudentDashboard = () => {
             { label: 'Find Mentors', icon: '🎓', to: '/browse-mentors', color: '#06b6d4' },
             { label: 'My Requests', icon: '📨', to: '/requests', color: '#f59e0b' },
             { label: 'View Progress', icon: '📊', to: '/progress', color: '#10b981' },
+            { label: 'Certificates', icon: '🏆', to: '/certificates', color: '#a855f7' },
             { label: 'Take a Test', icon: '📝', to: '/tests', color: '#ec4899' },
             { label: 'View Wallet', icon: '🪙', to: '/wallet', color: '#fbbf24' },
           ].map(a => (
@@ -274,6 +382,12 @@ const StudentDashboard = () => {
           ))}
         </div>
       </div>
+
+      <CertificatePreviewModal
+        open={Boolean(previewCert)}
+        certificate={previewCert}
+        onClose={() => setPreviewCert(null)}
+      />
     </div>
   );
 };

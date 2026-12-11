@@ -1,15 +1,54 @@
+const path = require("path");
+const fs = require("fs");
 const User = require("../models/user");
 const MentorApplication = require("../models/MentorApplication");
 const Request = require("../models/Request");
 const { createNotification } = require("./notificationController");
+const { syncStudentCourseProgress } = require("../utils/certificateService");
+const { MENTOR_CERT_DIR, MENTOR_SAMPLES_DIR } = require("../middleware/uploadMiddleware");
+
+const parseStringList = (val) => {
+  if (!val) return [];
+  if (Array.isArray(val)) return val.map((v) => String(v).trim()).filter(Boolean);
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.map((v) => String(v).trim()).filter(Boolean);
+        }
+      } catch {
+        // fall through to delimiter split
+      }
+    }
+    return trimmed
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+};
+
+const isSafeHttpUrl = (value) => {
+  if (!value || !String(value).trim()) return true;
+  try {
+    const u = new URL(String(value).trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
 
 /* ============================================================
-   Existing — apply to become a mentor (do NOT modify)
+   POST /api/mentor/apply — Apply or resubmit mentor application
+   Supports Professional Certificate (Option A) and Self-Taught Portfolio (Option B)
    ============================================================ */
 const applyMentor = async (req, res) => {
   try {
     const {
-      skills,
+      skills: rawSkills,
       experience,
       qualification,
       bio,
@@ -17,47 +56,241 @@ const applyMentor = async (req, res) => {
       language,
       portfolio,
       linkedin,
-    } = req.body;
+      verificationMethod: rawMethod,
+      // Certificate fields (Option A)
+      certificateName,
+      certificateId,
+      issuingOrganization,
+      issueDate,
+      verificationUrl,
+      skillCategory,
+      // Portfolio fields (Option B)
+      githubUrl,
+      portfolioUrl,
+      behanceOrOtherLinks,
+      liveProjectLinks: rawLiveLinks,
+      projectDescriptions,
+      relevantExperience,
+      demoVideoUrl,
+    } = req.body || {};
 
-    // ── Prevent duplicate applications ──────────────────────────
-    const existing = await MentorApplication.findOne({
-      user: req.user._id,
-      status: { $in: ["pending", "approved"] },
-    });
+    const skills = parseStringList(rawSkills);
+    const liveProjectLinks = parseStringList(rawLiveLinks);
+    const verificationMethod = rawMethod === "portfolio" ? "portfolio" : "certificate";
+
+    // Validate URLs safely
+    const urlsToValidate = [
+      { label: "Verification URL", val: verificationUrl },
+      { label: "GitHub URL", val: githubUrl },
+      { label: "Portfolio URL", val: portfolioUrl || portfolio },
+      { label: "Behance / Other link", val: behanceOrOtherLinks },
+      { label: "Demo video URL", val: demoVideoUrl },
+      { label: "LinkedIn URL", val: linkedin },
+      ...liveProjectLinks.map((u, idx) => ({ label: `Live project link #${idx + 1}`, val: u })),
+    ];
+    for (const item of urlsToValidate) {
+      if (!isSafeHttpUrl(item.val)) {
+        return res.status(400).json({
+          success: false,
+          message: `${item.label} must be a valid http:// or https:// URL.`,
+        });
+      }
+    }
+
+    const certFile = req.files?.certificateFile?.[0] || null;
+    const sampleFiles = req.files?.workSamples || [];
+
+    const existing = await MentorApplication.findOne({ user: req.user._id });
     if (existing) {
-      return res.status(400).json({
-        success: false,
-        message:
-          existing.status === "approved"
-            ? "You are already an approved mentor."
-            : "You already have a pending application.",
+      if (existing.status === "approved") {
+        return res.status(400).json({
+          success: false,
+          message: "You are already an approved mentor.",
+        });
+      }
+      if (existing.status === "pending" || existing.status === "under_review") {
+        return res.status(400).json({
+          success: false,
+          message: "You already have a pending application under review.",
+        });
+      }
+    }
+
+    // Validate verification method requirements
+    if (verificationMethod === "certificate") {
+      const hasExistingFile = !!existing?.certificateDetails?.filePath;
+      if (!certFile && !hasExistingFile && !certificateId) {
+        return res.status(400).json({
+          success: false,
+          message: "Please upload your professional certificate file (PDF, JPG, PNG) or provide a certificate ID.",
+        });
+      }
+      if (!certificateName || !String(certificateName).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Certificate name is required for certificate verification.",
+        });
+      }
+    } else {
+      const hasPortfolioEvidence =
+        Boolean(githubUrl?.trim()) ||
+        Boolean((portfolioUrl || portfolio)?.trim()) ||
+        Boolean(behanceOrOtherLinks?.trim()) ||
+        liveProjectLinks.length > 0 ||
+        Boolean(projectDescriptions?.trim()) ||
+        sampleFiles.length > 0;
+      if (!hasPortfolioEvidence) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide at least one portfolio link, GitHub profile, project description, or work sample.",
+        });
+      }
+    }
+
+    const certificateDetails =
+      verificationMethod === "certificate"
+        ? {
+            certificateName: String(certificateName || "").trim(),
+            certificateId: String(certificateId || "").trim(),
+            issuingOrganization: String(issuingOrganization || "").trim(),
+            issueDate: issueDate ? new Date(issueDate) : null,
+            verificationUrl: String(verificationUrl || "").trim(),
+            skillCategory: String(skillCategory || "").trim(),
+            filePath: certFile
+              ? `/uploads/mentor-certificates/${certFile.filename}`
+              : existing?.certificateDetails?.filePath || "",
+            originalFileName: certFile
+              ? certFile.originalname
+              : existing?.certificateDetails?.originalFileName || "",
+            mimeType: certFile
+              ? certFile.mimetype
+              : existing?.certificateDetails?.mimeType || "",
+            fileSize: certFile
+              ? certFile.size
+              : existing?.certificateDetails?.fileSize || 0,
+          }
+        : {
+            certificateName: "",
+            certificateId: "",
+            issuingOrganization: "",
+            issueDate: null,
+            verificationUrl: "",
+            skillCategory: "",
+            filePath: "",
+            originalFileName: "",
+            mimeType: "",
+            fileSize: 0,
+          };
+
+    const mappedSamples = sampleFiles.map((f) => ({
+      filePath: `/uploads/mentor-samples/${f.filename}`,
+      originalFileName: f.originalname,
+      mimeType: f.mimetype,
+      fileSize: f.size,
+    }));
+
+    const portfolioDetails =
+      verificationMethod === "portfolio"
+        ? {
+            githubUrl: String(githubUrl || "").trim(),
+            portfolioUrl: String(portfolioUrl || portfolio || "").trim(),
+            behanceOrOtherLinks: String(behanceOrOtherLinks || "").trim(),
+            liveProjectLinks,
+            projectDescriptions: String(projectDescriptions || "").trim(),
+            relevantExperience: String(relevantExperience || experience || "").trim(),
+            demoVideoUrl: String(demoVideoUrl || "").trim(),
+            workSamples:
+              mappedSamples.length > 0
+                ? mappedSamples
+                : existing?.portfolioDetails?.workSamples || [],
+          }
+        : {
+            githubUrl: String(githubUrl || "").trim(),
+            portfolioUrl: String(portfolioUrl || portfolio || "").trim(),
+            behanceOrOtherLinks: "",
+            liveProjectLinks: [],
+            projectDescriptions: "",
+            relevantExperience: String(relevantExperience || experience || "").trim(),
+            demoVideoUrl: "",
+            workSamples: [],
+          };
+
+    let application;
+    if (existing) {
+      // Save snapshot of previous submission before updating
+      existing.submissionHistory.push({
+        submittedAt: existing.updatedAt || existing.createdAt,
+        status: existing.verificationStatus || existing.status,
+        verificationMethod: existing.verificationMethod,
+        certificateDetails: existing.certificateDetails,
+        portfolioDetails: existing.portfolioDetails,
+        skills: existing.skills,
+        experience: existing.experience,
+        qualification: existing.qualification,
+        rejectionReason: existing.rejectionReason,
+        moreInfoMessage: existing.moreInfoMessage,
+      });
+
+      existing.skills = skills;
+      existing.experience = experience;
+      existing.qualification = qualification;
+      existing.bio = bio;
+      existing.teachingMode = teachingMode;
+      existing.language = language;
+      existing.portfolio = portfolioUrl || portfolio || "";
+      existing.linkedin = linkedin || "";
+      existing.verificationMethod = verificationMethod;
+      existing.certificateDetails = certificateDetails;
+      existing.portfolioDetails = portfolioDetails;
+      existing.status = "pending";
+      existing.verificationStatus = "Pending";
+      existing.rejectionReason = "";
+      existing.moreInfoMessage = "";
+      existing.verificationHistory.push({
+        action: "resubmitted",
+        status: "Pending",
+        note: `Applicant resubmitted using ${verificationMethod} verification`,
+        actor: req.user._id,
+        actorName: req.user.name,
+        timestamp: new Date(),
+      });
+
+      application = await existing.save();
+    } else {
+      application = await MentorApplication.create({
+        user: req.user._id,
+        skills,
+        experience,
+        qualification,
+        bio,
+        teachingMode,
+        language,
+        portfolio: portfolioUrl || portfolio || "",
+        linkedin: linkedin || "",
+        verificationMethod,
+        certificateDetails,
+        portfolioDetails,
+        status: "pending",
+        verificationStatus: "Pending",
+        verificationHistory: [
+          {
+            action: "submitted",
+            status: "Pending",
+            note: `Application submitted via ${verificationMethod} verification`,
+            actor: req.user._id,
+            actorName: req.user.name,
+            timestamp: new Date(),
+          },
+        ],
       });
     }
 
-    const application = await MentorApplication.create({
-      user: req.user._id,
-      skills,
-      experience,
-      qualification,
-      bio,
-      teachingMode,
-      language,
-      portfolio,
-      linkedin,
-    });
-
-    // Update user record — mark as pending + copy skills to skills_offered
     await User.findByIdAndUpdate(req.user._id, {
       mentorApplicationStatus: "pending",
       $addToSet: { skills_offered: { $each: skills || [] } },
     });
 
-    // ── Notify ALL admin users ──────────────────────────────────
     const admins = await User.find({ role: "admin" }).select("_id name");
-    console.log(
-      `[applyMentor] Found ${admins.length} admin(s) to notify for user ${req.user.name}`,
-    );
-
     const appliedAt = new Date().toLocaleString("en-IN", {
       day: "2-digit",
       month: "short",
@@ -69,8 +302,8 @@ const applyMentor = async (req, res) => {
     for (const admin of admins) {
       await createNotification({
         userId: admin._id,
-        title: "New Mentor Application",
-        message: `${req.user.name} has applied to become a mentor (applied: ${appliedAt}). Click to review.`,
+        title: existing ? "Mentor Application Resubmitted" : "New Mentor Application",
+        message: `${req.user.name} submitted a mentor application (${verificationMethod}) on ${appliedAt}. Click to review.`,
         type: "System",
         targetRole: "admin",
         link: "/admin/mentors",
@@ -78,22 +311,81 @@ const applyMentor = async (req, res) => {
       });
     }
 
-    if (admins.length === 0) {
-      console.warn(
-        "[applyMentor] WARNING: No admin users found in DB — mentor application notification NOT sent.",
-      );
-    }
-
-    res.status(201).json({
+    res.status(existing ? 200 : 201).json({
       success: true,
-      message: "Mentor application submitted",
+      message: existing
+        ? "Mentor application updated and resubmitted for review"
+        : "Mentor application submitted successfully",
       application,
     });
   } catch (error) {
+    console.error("applyMentor error:", error);
     res.status(500).json({
       success: false,
       message: error.message,
     });
+  }
+};
+
+/* ============================================================
+   GET /api/mentor/application/me
+   Returns the logged-in user's own mentor application status & feedback
+   ============================================================ */
+const getMyMentorApplication = async (req, res) => {
+  try {
+    const application = await MentorApplication.findOne({ user: req.user._id });
+    res.status(200).json({
+      success: true,
+      application: application || null,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/* ============================================================
+   GET /api/mentor/application/file/:kind/:filename
+   Allows the applicant themselves to view/download their own uploaded file
+   ============================================================ */
+const getMyApplicationFile = async (req, res) => {
+  try {
+    const { kind, filename } = req.params;
+    const safeName = path.basename(filename || "");
+    if (!safeName) {
+      return res.status(400).json({ success: false, message: "Invalid filename" });
+    }
+
+    const app = await MentorApplication.findOne({ user: req.user._id });
+    if (!app) {
+      return res.status(404).json({ success: false, message: "Application not found" });
+    }
+
+    let baseDir;
+    let allowed = false;
+    if (kind === "certificate") {
+      baseDir = MENTOR_CERT_DIR;
+      allowed = app.certificateDetails?.filePath?.endsWith(`/${safeName}`);
+    } else if (kind === "sample") {
+      baseDir = MENTOR_SAMPLES_DIR;
+      allowed = (app.portfolioDetails?.workSamples || []).some((s) =>
+        s.filePath?.endsWith(`/${safeName}`)
+      );
+    } else {
+      return res.status(400).json({ success: false, message: "Invalid file kind" });
+    }
+
+    if (!allowed) {
+      return res.status(403).json({ success: false, message: "Access denied to file" });
+    }
+
+    const fullPath = path.resolve(baseDir, safeName);
+    if (!fullPath.startsWith(path.resolve(baseDir)) || !fs.existsSync(fullPath)) {
+      return res.status(404).json({ success: false, message: "File not found" });
+    }
+
+    res.sendFile(fullPath);
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -312,6 +604,10 @@ const acceptRequest = async (req, res) => {
     request.status = "accepted";
     await request.save();
 
+    await syncStudentCourseProgress(request.student._id).catch((e) =>
+      console.error("syncStudentCourseProgress on acceptRequest error:", e.message)
+    );
+
     const { ensureConversation } = require("./chatController");
     await ensureConversation(request.student._id, request.mentor, request._id);
 
@@ -435,6 +731,8 @@ const getMyStudents = async (req, res) => {
 
 module.exports = {
   applyMentor,
+  getMyMentorApplication,
+  getMyApplicationFile,
   getApprovedMentors,
   getMentorProfile,
   getMentorRequests,

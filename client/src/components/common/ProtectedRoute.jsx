@@ -28,6 +28,7 @@ const ProtectedRoute = ({ allowedRoles }) => {
   if (allowedRoles?.includes("mentor")) {
     const canAccessMentor =
       user.isMentor === true &&
+      user.mentorApplicationStatus === "approved" &&
       (activeRole === "mentor" || (!activeRole && user.role === "mentor"));
     return canAccessMentor ? <Outlet /> : <Navigate to="/login" replace />;
   }

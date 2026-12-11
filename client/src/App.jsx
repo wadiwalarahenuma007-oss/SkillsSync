@@ -47,6 +47,9 @@ import MentorRequests from './pages/mentor/Requests'
 import MentorWallet from './pages/mentor/Wallet'
 import BecomeMentor from "./pages/student/BecomeMentor"
 import MentorChat from './pages/mentor/Chat';
+import Certificates from './pages/student/Certificates';
+import AdminCertificates from './pages/admin/AdminCertificates';
+import VerifyCertificate from './pages/public/VerifyCertificate';
 
 // Admin routes
 
@@ -62,6 +65,8 @@ const App = () => {
           <Route path='/' element={<Landing />} />
           <Route path='/login' element={<Login />} />
           <Route path='/register' element={<Register />} />
+          <Route path='/verify' element={<VerifyCertificate />} />
+          <Route path='/verify/:certificateId' element={<VerifyCertificate />} />
 
           {/* ── Student routes (role: student) ── */}
           <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
@@ -74,6 +79,7 @@ const App = () => {
               <Route path="/requests"       element={<Requests />} />
               <Route path="/tests"          element={<Tests />} />
               <Route path="/progress"       element={<Progress />} />
+              <Route path="/certificates"   element={<Certificates />} />
               <Route path="/wallet"         element={<Wallet />} />
               <Route path="/sessions"       element={<StudentSessions />} />
               <Route path="/chat"           element={<Chat />} />
@@ -87,8 +93,9 @@ const App = () => {
             <Route path="/admin" element={<AdminLayout />}>
               <Route index              element={<AdminDashboard />} />
               <Route path='users'       element={<AdminUsers />} />
-              <Route path='mentors'     element={<AdminMentors />} />
-              <Route path='skills'      element={<AdminSkills />} />
+              <Route path='mentors'      element={<AdminMentors />} />
+              <Route path='certificates' element={<AdminCertificates />} />
+              <Route path='skills'       element={<AdminSkills />} />
               <Route path='requests'    element={<AdminSkillRequests />} />
               <Route path='reviews'     element={<AdminReviews />} />
               <Route path='membership'  element={<AdminMembership />} />

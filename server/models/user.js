@@ -32,7 +32,7 @@ const userSchema = new mongoose.Schema(
         },
         mentorApplicationStatus: {
             type: String,
-            enum: ["none", "pending", "approved", "rejected"],
+            enum: ["none", "pending", "under_review", "approved", "rejected", "more_info_required"],
             default: "none",
         },
 

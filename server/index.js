@@ -31,12 +31,30 @@ connectDB().then(() => {
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Protect private mentor verification uploads from public static access
+app.use(["/uploads/mentor-certificates", "/uploads/mentor-samples"], (req, res) => {
+  return res.status(403).json({ success: false, message: "Access denied" });
+});
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 app.use(cookieParser());
 
+const allowedOrigins = [
+  "https://skills-sync-psi.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://127.0.0.1:5173",
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: "https://skills-sync-psi.vercel.app",
+    origin: function (origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
   }),
 );
@@ -61,12 +79,14 @@ const sessionRoutes = require("./routes/sessionRoutes");
 const walletRoutes = require("./routes/walletRoutes");
 const testRoutes = require("./routes/testRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
+const certificateRoutes = require("./routes/certificateRoutes");
 
 app.use("/api/chat", chatRoutes);
 app.use("/api/sessions", sessionRoutes);
 app.use("/api/wallet", walletRoutes);
 app.use("/api/tests", testRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api/certificates", certificateRoutes);
 
 // Public routes — no auth required
 const publicRoutes = require("./routes/publicRoutes");
@@ -85,7 +105,7 @@ const { Server } = require("socket.io");
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: "https://skills-sync-psi.vercel.app",
+    origin: allowedOrigins,
     credentials: true,
   },
 });

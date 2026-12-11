@@ -20,6 +20,7 @@ import {
     RiCloseLine,
     RiLogoutBoxLine,
     RiBellLine,
+    RiAwardLine,
 } from "react-icons/ri";
 
 import "./AdminSidebar.css";
@@ -39,6 +40,11 @@ const adminLinks = [
         to: "/admin/mentors",
         icon: <RiTeamLine />,
         label: "Mentors",
+    },
+    {
+        to: "/admin/certificates",
+        icon: <RiAwardLine />,
+        label: "Certificates",
     },
     {
         to: "/admin/skills",

@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const User = require("../models/user");
 const CompanyProfile = require("../models/CompanyProfile");
 const Job = require("../models/Job");
+const JobInvite = require("../models/JobInvite");
 const Application = require("../models/Application");
 const Interview = require("../models/Interview");
 const Resume = require("../models/Resume");
@@ -352,6 +353,7 @@ exports.deleteMyJob = async (req, res) => {
 
     await Promise.all([
       Application.deleteMany({ job: job._id }),
+      JobInvite.deleteMany({ job: job._id }),
       Interview.deleteMany({ job: job._id }),
       Job.deleteOne({ _id: job._id }),
     ]);
@@ -562,22 +564,63 @@ exports.findCandidates = async (req, res) => {
       .lean();
 
     const studentIds = students.map((s) => s._id);
-    const resumes = studentIds.length
-      ? await Resume.find({ user: { $in: studentIds } }).sort({ isPrimary: -1, createdAt: -1 }).lean()
-      : [];
+    const [resumes, companyJobs] = await Promise.all([
+      studentIds.length
+        ? Resume.find({ user: { $in: studentIds } }).sort({ isPrimary: -1, createdAt: -1 }).lean()
+        : Promise.resolve([]),
+      Job.find({ company: req.user._id }).select("_id title").lean(),
+    ]);
     const resumeMap = new Map();
     for (const r of resumes) {
       const k = String(r.user);
       if (!resumeMap.has(k)) resumeMap.set(k, r);
     }
 
+    const companyJobIds = companyJobs.map((j) => j._id);
+    const [invites, existingApps] =
+      studentIds.length && companyJobIds.length
+        ? await Promise.all([
+            JobInvite.find({ company: req.user._id, student: { $in: studentIds } })
+              .populate("job", "title")
+              .sort({ createdAt: -1 })
+              .lean(),
+            Application.find({ job: { $in: companyJobIds }, student: { $in: studentIds } })
+              .select("job student status")
+              .lean(),
+          ])
+        : [[], []];
+
+    const inviteMap = new Map();
+    for (const inv of invites) {
+      const k = String(inv.student);
+      if (!inviteMap.has(k)) inviteMap.set(k, []);
+      inviteMap.get(k).push({
+        id: String(inv._id),
+        jobId: String(inv.job?._id || inv.job),
+        jobTitle: inv.job?.title || "",
+        status: inv.status,
+        createdAt: inv.createdAt,
+      });
+    }
+
+    const appMap = new Map();
+    for (const ap of existingApps) {
+      const k = String(ap.student);
+      if (!appMap.has(k)) appMap.set(k, []);
+      appMap.get(k).push({
+        jobId: String(ap.job),
+        status: ap.status,
+      });
+    }
+
     res.json({
       success: true,
       count: students.length,
       candidates: students.map((s) => {
-        const resDoc = resumeMap.get(String(s._id));
+        const sid = String(s._id);
+        const resDoc = resumeMap.get(sid);
         return {
-          id: String(s._id),
+          id: sid,
           name: s.name,
           email: s.email,
           course: s.course || "",
@@ -589,6 +632,8 @@ exports.findCandidates = async (req, res) => {
           profilePicture: s.profilePicture || "",
           hasResume: Boolean(resDoc || s.resumeFilename),
           resumeDownloadUrl: resDoc ? `/api/placement/resumes/${resDoc._id}/download` : null,
+          invitations: inviteMap.get(sid) || [],
+          appliedJobs: appMap.get(sid) || [],
         };
       }),
     });
@@ -612,13 +657,26 @@ exports.getCandidateDetails = async (req, res) => {
       return res.status(404).json({ success: false, message: "Candidate not found." });
     }
 
-    const [education, experience, projects, certificates, resumes] = await Promise.all([
-      StudentEducation.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
-      StudentExperience.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
-      StudentProject.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
-      ExternalCertificate.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
-      Resume.find({ user: studentId }).sort({ isPrimary: -1, createdAt: -1 }).lean(),
-    ]);
+    const [education, experience, projects, certificates, resumes, invitations, companyJobs] =
+      await Promise.all([
+        StudentEducation.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
+        StudentExperience.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
+        StudentProject.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
+        ExternalCertificate.find({ student: studentId }).sort({ createdAt: -1 }).lean(),
+        Resume.find({ user: studentId }).sort({ isPrimary: -1, createdAt: -1 }).lean(),
+        JobInvite.find({ company: req.user._id, student: studentId })
+          .populate("job", "title status")
+          .sort({ createdAt: -1 })
+          .lean(),
+        Job.find({ company: req.user._id }).select("_id").lean(),
+      ]);
+
+    const companyJobIds = companyJobs.map((j) => j._id);
+    const appliedJobs = companyJobIds.length
+      ? await Application.find({ job: { $in: companyJobIds }, student: studentId })
+          .populate("job", "title")
+          .lean()
+      : [];
 
     res.json({
       success: true,
@@ -646,6 +704,21 @@ exports.getCandidateDetails = async (req, res) => {
         ...r,
         id: String(r._id),
         downloadUrl: `/api/placement/resumes/${r._id}/download`,
+      })),
+      invitations: invitations.map((inv) => ({
+        id: String(inv._id),
+        jobId: String(inv.job?._id || inv.job),
+        jobTitle: inv.job?.title || "",
+        status: inv.status,
+        message: inv.message || "",
+        createdAt: inv.createdAt,
+        respondedAt: inv.respondedAt || null,
+      })),
+      appliedJobs: appliedJobs.map((ap) => ({
+        id: String(ap._id),
+        jobId: String(ap.job?._id || ap.job),
+        jobTitle: ap.job?.title || "",
+        status: ap.status,
       })),
     });
   } catch (err) {
@@ -684,6 +757,102 @@ exports.downloadCandidateResume = async (req, res) => {
   } catch (err) {
     console.error("downloadCandidateResume error:", err);
     res.status(500).json({ success: false, message: "Could not download candidate resume." });
+  }
+};
+
+/* ── Company -> Student Job Invitation ──────────────────────── */
+exports.inviteCandidateToJob = async (req, res) => {
+  try {
+    const { studentId } = req.params;
+    const { jobId, message } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(studentId)) {
+      return res.status(404).json({ success: false, message: "Candidate not found." });
+    }
+    if (!mongoose.Types.ObjectId.isValid(jobId)) {
+      return res.status(400).json({ success: false, message: "Please select an active job posting." });
+    }
+
+    const [student, job, profile] = await Promise.all([
+      User.findOne({ _id: studentId, role: "student", isActive: { $ne: false } })
+        .select("_id name email")
+        .lean(),
+      Job.findById(jobId).lean(),
+      CompanyProfile.findOne({ user: req.user._id }).select("companyName").lean(),
+    ]);
+
+    if (!student) {
+      return res.status(404).json({ success: false, message: "Candidate not found." });
+    }
+    if (!job) {
+      return res.status(404).json({ success: false, message: "Selected job posting not found." });
+    }
+    if (String(job.company) !== String(req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only send invitations for your own company's job postings.",
+      });
+    }
+    if (job.status !== "active") {
+      return res.status(400).json({
+        success: false,
+        message: "You can only invite candidates to active job postings.",
+      });
+    }
+
+    const existingApp = await Application.findOne({ job: job._id, student: student._id }).lean();
+    if (existingApp) {
+      return res.status(409).json({
+        success: false,
+        message: `${student.name} has already applied for ${job.title}.`,
+      });
+    }
+
+    const existingInvite = await JobInvite.findOne({ job: job._id, student: student._id }).lean();
+    if (existingInvite) {
+      const msg =
+        existingInvite.status === "declined"
+          ? `${student.name} previously declined the invitation for ${job.title}.`
+          : `You have already invited ${student.name} for ${job.title}.`;
+      return res.status(409).json({ success: false, message: msg });
+    }
+
+    const cleanNote = String(message || "").trim().slice(0, 2000);
+    const invite = await JobInvite.create({
+      company: req.user._id,
+      student: student._id,
+      job: job._id,
+      message: cleanNote,
+      status: "pending",
+    });
+
+    const companyLabel = profile?.companyName || req.user.companyName || req.user.name || "A company";
+    await createNotification({
+      userId: student._id,
+      type: "Applications",
+      title: "Job Invitation Received",
+      message: `${companyLabel} invited you to apply for ${job.title}.`,
+      link: "/applications",
+      button: "View Invitation",
+      targetRole: "student",
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Job invitation sent to ${student.name} for ${job.title}!`,
+      invitation: {
+        id: String(invite._id),
+        studentId: String(student._id),
+        jobId: String(job._id),
+        jobTitle: job.title,
+        status: invite.status,
+        message: invite.message,
+        createdAt: invite.createdAt,
+      },
+    });
+  } catch (err) {
+    console.error("inviteCandidateToJob error:", err);
+    res.status(500).json({ success: false, message: "Could not send job invitation." });
   }
 };
 

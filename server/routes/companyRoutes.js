@@ -17,6 +17,7 @@ const {
   findCandidates,
   getCandidateDetails,
   downloadCandidateResume,
+  inviteCandidateToJob,
   getCompanyInterviews,
   scheduleInterview,
   updateInterviewStatus,
@@ -45,6 +46,7 @@ router.get("/shortlisted", protect, requireCompanyAccess, getShortlistedCandidat
 router.get("/candidates", protect, requireCompanyAccess, findCandidates);
 router.get("/candidates/:studentId", protect, requireCompanyAccess, getCandidateDetails);
 router.get("/candidates/:studentId/resume/download", protect, requireCompanyAccess, downloadCandidateResume);
+router.post("/candidates/:studentId/invite", protect, requireCompanyAccess, inviteCandidateToJob);
 
 router.get("/interviews", protect, requireCompanyAccess, getCompanyInterviews);
 router.post("/interviews", protect, requireCompanyAccess, scheduleInterview);

@@ -9,6 +9,8 @@ const {
   getSavedJobs,
   getMyApplications,
   withdrawApplication,
+  getMyJobInvitations,
+  respondToJobInvitation,
   getShortlistedJobs,
   getMyInterviews,
   getCareerTips,
@@ -32,6 +34,8 @@ router.get("/dashboard", protect, authorizeRoles("student"), getStudentCareerDas
 router.get("/saved-jobs", protect, authorizeRoles("student"), getSavedJobs);
 router.get("/applications", protect, authorizeRoles("student"), getMyApplications);
 router.delete("/applications/:id", protect, authorizeRoles("student"), withdrawApplication);
+router.get("/invitations", protect, authorizeRoles("student"), getMyJobInvitations);
+router.post("/invitations/:id/respond", protect, authorizeRoles("student"), respondToJobInvitation);
 router.get("/shortlisted", protect, authorizeRoles("student"), getShortlistedJobs);
 router.get("/interviews", protect, authorizeRoles("student"), getMyInterviews);
 router.get("/career-tips", protect, authorizeRoles("student", "mentor", "company", "admin"), getCareerTips);

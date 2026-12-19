@@ -2,6 +2,7 @@ const fs = require("fs");
 const mongoose = require("mongoose");
 const User = require("../models/user");
 const Job = require("../models/Job");
+const JobInvite = require("../models/JobInvite");
 const Application = require("../models/Application");
 const SavedJob = require("../models/SavedJob");
 const Interview = require("../models/Interview");
@@ -17,6 +18,7 @@ const {
   formatSkillsCsv,
   parseSkillsList,
   getProfileCompletion,
+  getPrimaryResumeForStudent,
   skillDemandPercent,
   resolveResumeFilePath,
   serializeJob,
@@ -283,6 +285,157 @@ exports.withdrawApplication = async (req, res) => {
   } catch (err) {
     console.error("withdrawApplication error:", err);
     res.status(500).json({ success: false, message: "Could not withdraw application." });
+  }
+};
+
+/* ── GET /api/placement/invitations ─────────────────────────── */
+exports.getMyJobInvitations = async (req, res) => {
+  try {
+    const invites = await JobInvite.find({ student: req.user._id })
+      .populate("job")
+      .populate("company", "name companyName profilePicture")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const companyIds = [...new Set(invites.map((i) => String(i.company?._id || i.company)).filter(Boolean))];
+    const profiles = companyIds.length
+      ? await CompanyProfile.find({ user: { $in: companyIds } }).lean()
+      : [];
+    const profileMap = new Map(profiles.map((p) => [String(p.user), p]));
+
+    const formatted = invites
+      .filter((i) => i.job)
+      .map((i) => {
+        const compId = String(i.company?._id || i.company || "");
+        const compProfile = profileMap.get(compId);
+        return {
+          id: String(i._id),
+          status: i.status,
+          message: i.message || "",
+          createdAt: i.createdAt,
+          createdAgo: timeAgo(i.createdAt),
+          respondedAt: i.respondedAt || null,
+          applicationId: i.application ? String(i.application) : null,
+          companyName:
+            compProfile?.companyName || i.company?.companyName || i.job.companyName || i.company?.name || "Company",
+          companyLogo: compProfile?.logoUrl || "",
+          job: serializeJob(i.job, compProfile),
+        };
+      });
+
+    res.json({ success: true, count: formatted.length, invitations: formatted });
+  } catch (err) {
+    console.error("getMyJobInvitations error:", err);
+    res.status(500).json({ success: false, message: "Could not load job invitations." });
+  }
+};
+
+/* ── POST /api/placement/invitations/:id/respond ────────────── */
+exports.respondToJobInvitation = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const action = String(req.body?.action || "").trim().toLowerCase();
+    const { resumeId, coverLetter } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(404).json({ success: false, message: "Invitation not found." });
+    }
+    if (!["accept", "decline"].includes(action)) {
+      return res.status(400).json({ success: false, message: "Action must be accept or decline." });
+    }
+
+    const invite = await JobInvite.findOne({ _id: id, student: req.user._id }).populate("job");
+    if (!invite) {
+      return res.status(404).json({ success: false, message: "Invitation not found." });
+    }
+    if (invite.status !== "pending") {
+      return res.status(400).json({
+        success: false,
+        message: `This invitation has already been ${invite.status}.`,
+      });
+    }
+
+    if (action === "decline") {
+      invite.status = "declined";
+      invite.respondedAt = new Date();
+      await invite.save();
+
+      if (invite.company) {
+        await createNotification({
+          userId: invite.company,
+          type: "Applications",
+          title: "Invitation Declined",
+          message: `${req.user.name} declined your invitation for ${invite.job?.title || "the role"}.`,
+          link: "/company/candidates",
+          button: "Find Candidates",
+          targetRole: "company",
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Invitation declined.",
+        invitation: { id: String(invite._id), status: invite.status },
+      });
+    }
+
+    // Accept & submit application
+    if (!invite.job || invite.job.status !== "active") {
+      return res.status(400).json({
+        success: false,
+        message: "This job posting is no longer accepting applications.",
+      });
+    }
+
+    let chosenResumeId = null;
+    if (resumeId && mongoose.Types.ObjectId.isValid(resumeId)) {
+      const owned = await Resume.findOne({ _id: resumeId, user: req.user._id }).select("_id").lean();
+      if (owned) chosenResumeId = owned._id;
+    } else {
+      const primary = await getPrimaryResumeForStudent(req.user._id);
+      if (primary) chosenResumeId = primary._id;
+    }
+
+    let appDoc = await Application.findOne({ job: invite.job._id, student: req.user._id });
+    if (!appDoc) {
+      appDoc = await Application.create({
+        job: invite.job._id,
+        student: req.user._id,
+        resume: chosenResumeId,
+        coverLetter: String(coverLetter || "Applied via company recruitment invitation.").trim().slice(0, 5000),
+        status: "review",
+      });
+    }
+
+    invite.status = "accepted";
+    invite.respondedAt = new Date();
+    invite.application = appDoc._id;
+    await invite.save();
+
+    if (invite.company) {
+      await createNotification({
+        userId: invite.company,
+        type: "Applications",
+        title: "Candidate Accepted Job Invite",
+        message: `${req.user.name} accepted your invitation and applied for ${invite.job.title}.`,
+        link: "/company/applications",
+        button: "Review Application",
+        targetRole: "company",
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: `Application submitted for ${invite.job.title}!`,
+      invitation: {
+        id: String(invite._id),
+        status: invite.status,
+        applicationId: String(appDoc._id),
+      },
+    });
+  } catch (err) {
+    console.error("respondToJobInvitation error:", err);
+    res.status(500).json({ success: false, message: "Could not respond to job invitation." });
   }
 };
 

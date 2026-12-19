@@ -490,6 +490,46 @@ test("Full Phase 2 Placement, Company, Student, Admin, Upload & Notification Int
   const withdrawRes = await apiJson("DELETE", `/api/placement/applications/${app2Id}`, { cookie: student1Cookie });
   assert.equal(withdrawRes.status, 200);
 
+  // Company 1 sends direct job invitation to Candidate 1 for 2nd job (Student withdrawn -> eligible again)
+  const badCompInvite = await apiJson("POST", `/api/company/candidates/${candId}/invite`, {
+    cookie: comp2Cookie,
+    body: { jobId: secondJobId, message: "Wrong company" },
+  });
+  assert.equal(badCompInvite.status, 403);
+
+  const sendInviteRes = await apiJson("POST", `/api/company/candidates/${candId}/invite`, {
+    cookie: comp1Cookie,
+    body: { jobId: secondJobId, message: "Loved your React skills — apply now!" },
+  });
+  assert.equal(sendInviteRes.status, 201);
+  const inviteId = sendInviteRes.data.invitation.id;
+  assert.equal(sendInviteRes.data.invitation.status, "pending");
+
+  // Duplicate invite prevented (409)
+  const dupInviteRes = await apiJson("POST", `/api/company/candidates/${candId}/invite`, {
+    cookie: comp1Cookie,
+    body: { jobId: secondJobId, message: "Duplicate" },
+  });
+  assert.equal(dupInviteRes.status, 409);
+
+  // Student sees invitation & accepts it -> creates Application and notifies Company 1
+  const stuInvList = await apiJson("GET", "/api/placement/invitations", { cookie: student1Cookie });
+  assert.equal(stuInvList.status, 200);
+  assert.equal(stuInvList.data.invitations.length, 1);
+  assert.equal(stuInvList.data.invitations[0].status, "pending");
+
+  const acceptInvRes = await apiJson("POST", `/api/placement/invitations/${inviteId}/respond`, {
+    cookie: student1Cookie,
+    body: { action: "accept" },
+  });
+  assert.equal(acceptInvRes.status, 200);
+  assert.equal(acceptInvRes.data.invitation.status, "accepted");
+  assert.ok(acceptInvRes.data.invitation.applicationId);
+
+  const appsAfterAccept = await apiJson("GET", "/api/placement/applications", { cookie: student1Cookie });
+  assert.equal(appsAfterAccept.status, 200);
+  assert.ok(appsAfterAccept.data.applications.some((a) => a.job.id === secondJobId));
+
   // 6. Seed CareerTip + Testimonial & test public + admin endpoints
   await CareerTip.create({ title: "Crack MERN Interviews", category: "Interview Prep", summary: "Focus on async JS." });
   await Testimonial.create({ name: "Priya Shah", role: "Software Engineer", quote: "Landed my first role via SkillSync!", rating: 5 });

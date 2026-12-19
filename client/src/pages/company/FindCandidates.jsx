@@ -1,16 +1,32 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { RiDownload2Line, RiMapPinLine, RiUserLine } from "react-icons/ri";
+import { RiDownload2Line, RiMapPinLine, RiSendPlaneLine, RiUserLine } from "react-icons/ri";
 import { apiClient, downloadProtectedFile, getErrorMessage } from "../../utils/placementApi";
 import { apiUrl, resolveAssetUrl } from "../../utils/api";
+import SendJobInviteModal from "../../components/company/SendJobInviteModal";
 import "../../styles/Placement/Placement.css";
 
 const FindCandidates = () => {
   const [candidates, setCandidates] = useState([]);
+  const [activeJobs, setActiveJobs] = useState([]);
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState("");
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState(null);
+  const [inviteTarget, setInviteTarget] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .get(apiUrl("/api/company/jobs?status=active"))
+      .then((res) => {
+        if (active) setActiveJobs(res.data?.jobs || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -34,6 +50,20 @@ const FindCandidates = () => {
       active = false;
     };
   }, [search, location]);
+
+  const handleInvited = (studentId, invitation, msg) => {
+    setCandidates((prev) =>
+      prev.map((c) =>
+        c.id === studentId
+          ? { ...c, invitations: [invitation, ...(c.invitations || [])] }
+          : c
+      )
+    );
+    setBanner({
+      type: "success",
+      text: msg || "Job invitation sent to candidate!",
+    });
+  };
 
   return (
     <div className="career-page">
@@ -110,6 +140,11 @@ const FindCandidates = () => {
                     </p>
                   </div>
                 </div>
+                {(c.invitations || []).length > 0 && (
+                  <span className="badge badge-cyan">
+                    Invited ({c.invitations.length})
+                  </span>
+                )}
               </div>
 
               {c.location && (
@@ -135,30 +170,47 @@ const FindCandidates = () => {
               )}
 
               <div className="career-card-actions">
-                {c.hasResume ? (
-                  <button
-                    type="button"
-                    className="career-btn-sm"
-                    onClick={() =>
-                      downloadProtectedFile(
-                        `/api/company/candidates/${c.id}/resume/download`,
-                        `${c.name.replace(/\s+/g, "_")}_Resume.pdf`
-                      ).catch((e) => setBanner({ type: "error", text: getErrorMessage(e) }))
-                    }
-                  >
-                    <RiDownload2Line /> Resume
-                  </button>
-                ) : (
-                  <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>No resume yet</span>
-                )}
-                <Link to={`/company/candidates/${c.id}`} className="career-btn-sm primary">
-                  <RiUserLine /> View Profile
-                </Link>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
+                  {c.hasResume ? (
+                    <button
+                      type="button"
+                      className="career-btn-sm"
+                      onClick={() =>
+                        downloadProtectedFile(
+                          `/api/company/candidates/${c.id}/resume/download`,
+                          `${c.name.replace(/\s+/g, "_")}_Resume.pdf`
+                        ).catch((e) => setBanner({ type: "error", text: getErrorMessage(e) }))
+                      }
+                    >
+                      <RiDownload2Line /> Resume
+                    </button>
+                  ) : (
+                    <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>No resume</span>
+                  )}
+                  <Link to={`/company/candidates/${c.id}`} className="career-btn-sm">
+                    <RiUserLine /> Profile
+                  </Link>
+                </div>
+                <button
+                  type="button"
+                  className="career-btn-sm primary"
+                  onClick={() => setInviteTarget(c)}
+                  data-testid={`invite-candidate-btn-${c.id}`}
+                >
+                  <RiSendPlaneLine /> Send Invite
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <SendJobInviteModal
+        candidate={inviteTarget}
+        activeJobs={activeJobs}
+        onClose={() => setInviteTarget(null)}
+        onInvited={handleInvited}
+      />
     </div>
   );
 };

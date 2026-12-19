@@ -1,22 +1,29 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { RiArrowLeftLine, RiDownload2Line, RiMailLine, RiMapPinLine, RiPhoneLine } from "react-icons/ri";
-import { apiClient, downloadProtectedFile, formatDateShort, getErrorMessage } from "../../utils/placementApi";
+import { RiArrowLeftLine, RiDownload2Line, RiMailLine, RiMapPinLine, RiPhoneLine, RiSendPlaneLine } from "react-icons/ri";
+import { apiClient, downloadProtectedFile, formatDateShort, formatStatusLabel, getErrorMessage, statusBadgeClass } from "../../utils/placementApi";
 import { apiUrl, resolveAssetUrl } from "../../utils/api";
+import SendJobInviteModal from "../../components/company/SendJobInviteModal";
 import "../../styles/Placement/Placement.css";
 
 const CandidateDetails = () => {
   const { studentId } = useParams();
   const [data, setData] = useState(null);
+  const [activeJobs, setActiveJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
-    apiClient
-      .get(apiUrl(`/api/company/candidates/${studentId}`))
-      .then((res) => {
-        if (active) setData(res.data);
+    Promise.all([
+      apiClient.get(apiUrl(`/api/company/candidates/${studentId}`)),
+      apiClient.get(apiUrl("/api/company/jobs?status=active")).catch(() => ({ data: { jobs: [] } })),
+    ])
+      .then(([candRes, jobsRes]) => {
+        if (!active) return;
+        setData(candRes.data);
+        setActiveJobs(jobsRes.data?.jobs || []);
       })
       .catch((err) => {
         if (active) setBanner({ type: "error", text: getErrorMessage(err) });
@@ -54,6 +61,8 @@ const CandidateDetails = () => {
   const experience = data?.experience || [];
   const projects = data?.projects || [];
   const certificates = data?.certificates || [];
+  const invitations = data?.invitations || [];
+  const appliedJobs = data?.appliedJobs || [];
 
   return (
     <div className="career-page">
@@ -76,6 +85,16 @@ const CandidateDetails = () => {
               {c.location && <span className="career-meta-item"><RiMapPinLine /> {c.location}</span>}
             </div>
           </div>
+        </div>
+        <div className="career-header-actions">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => setInviteOpen(true)}
+            data-testid="detail-send-invite-btn"
+          >
+            <RiSendPlaneLine /> Send Job Invite
+          </button>
         </div>
       </div>
 
@@ -151,46 +170,95 @@ const CandidateDetails = () => {
           )}
         </div>
 
-        {/* Right: Protected Resume Downloads */}
-        <div className="card" style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-          <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>Resumes</h2>
-          {resumes.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-              No uploaded resume files found.
-            </p>
-          ) : (
-            resumes.map((r) => (
-              <div
-                key={r.id}
-                style={{
-                  padding: "0.85rem",
-                  borderRadius: "0.75rem",
-                  border: "1px solid var(--border-color)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.5rem",
-                }}
-              >
-                <div style={{ fontWeight: 600 }}>{r.title}</div>
-                <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                  {r.originalName} • {formatDateShort(r.createdAt)}
-                </div>
-                <button
-                  type="button"
-                  className="career-btn-sm primary"
-                  onClick={() =>
-                    downloadProtectedFile(`/api/placement/resumes/${r.id}/download`, r.originalName || "resume.pdf").catch((e) =>
-                      setBanner({ type: "error", text: getErrorMessage(e) })
-                    )
-                  }
+        {/* Right: Protected Resume Downloads & Sent Invitations */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+          <div className="card" style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+            <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>Resumes</h2>
+            {resumes.length === 0 ? (
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+                No uploaded resume files found.
+              </p>
+            ) : (
+              resumes.map((r) => (
+                <div
+                  key={r.id}
+                  style={{
+                    padding: "0.85rem",
+                    borderRadius: "0.75rem",
+                    border: "1px solid var(--border-color)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.5rem",
+                  }}
                 >
-                  <RiDownload2Line /> Download Resume
-                </button>
-              </div>
-            ))
-          )}
+                  <div style={{ fontWeight: 600 }}>{r.title}</div>
+                  <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>
+                    {r.originalName} • {formatDateShort(r.createdAt)}
+                  </div>
+                  <button
+                    type="button"
+                    className="career-btn-sm primary"
+                    onClick={() =>
+                      downloadProtectedFile(`/api/placement/resumes/${r.id}/download`, r.originalName || "resume.pdf").catch((e) =>
+                        setBanner({ type: "error", text: getErrorMessage(e) })
+                      )
+                    }
+                  >
+                    <RiDownload2Line /> Download Resume
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="card" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>Sent Job Invitations</h2>
+            {invitations.length === 0 ? (
+              <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+                No invitations sent to {c.name} yet.
+              </p>
+            ) : (
+              invitations.map((inv) => (
+                <div
+                  key={inv.id}
+                  style={{
+                    padding: "0.8rem",
+                    borderRadius: "0.75rem",
+                    border: "1px solid var(--border-color)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.35rem",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                    <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{inv.jobTitle}</span>
+                    <span className={`badge ${statusBadgeClass(inv.status === "accepted" ? "selected" : inv.status === "declined" ? "rejected" : "pending")}`}>
+                      {formatStatusLabel(inv.status)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+                    Sent on {formatDateShort(inv.createdAt)}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </div>
+
+      <SendJobInviteModal
+        candidate={inviteOpen ? { ...c, invitations, appliedJobs } : null}
+        activeJobs={activeJobs}
+        onClose={() => setInviteOpen(false)}
+        onInvited={(_, invitation, msg) => {
+          setData((prev) =>
+            prev
+              ? { ...prev, invitations: [invitation, ...(prev.invitations || [])] }
+              : prev
+          );
+          setBanner({ type: "success", text: msg || "Job invitation sent!" });
+        }}
+      />
     </div>
   );
 };

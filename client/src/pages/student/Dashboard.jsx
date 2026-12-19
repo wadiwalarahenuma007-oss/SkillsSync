@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from "../../context/AuthContext";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { RiSearchLine, RiTeamLine, RiExchangeLine, RiCoinLine, RiCalendarLine, RiBarChartLine, RiAwardLine, RiLockLine, RiEyeLine, RiDownload2Line, RiShieldCheckLine, RiAlertLine } from 'react-icons/ri';
+import { RiSearchLine, RiTeamLine, RiExchangeLine, RiCoinLine, RiCalendarLine, RiBarChartLine, RiAwardLine, RiLockLine, RiEyeLine, RiDownload2Line, RiShieldCheckLine, RiAlertLine, RiBriefcaseLine, RiMapPinLine } from 'react-icons/ri';
 import CertificatePreviewModal from '../../components/certificates/CertificatePreviewModal';
 import { apiUrl } from '../../utils/api';
 import "../../styles/Student/Dashboard.css";
@@ -25,18 +25,22 @@ const StudentDashboard = () => {
   const [recentNotifs, setRecentNotifs] = useState([]);
   const [courseCerts, setCourseCerts] = useState([]);
   const [previewCert, setPreviewCert] = useState(null);
+  const [recommendedJobs, setRecommendedJobs] = useState([]);
+  const [recMode, setRecMode] = useState("no_skills");
+  const [studentSkillsList, setStudentSkillsList] = useState([]);
 
   useEffect(() => {
     if (!user) return;
     let active = true;
     const fetchDashboardData = async () => {
       try {
-        const [reqRes, sessRes, mentorsRes, notifsRes, certRes] = await Promise.allSettled([
+        const [reqRes, sessRes, mentorsRes, notifsRes, certRes, careerRes] = await Promise.allSettled([
           axios.get(apiUrl("/api/requests/mine"), { withCredentials: true }),
           axios.get(apiUrl("/api/sessions/mine"), { withCredentials: true }),
           axios.get(apiUrl("/api/mentors?limit=3"), { withCredentials: true }),
           axios.get(apiUrl("/api/notifications"), { withCredentials: true }),
           axios.get(apiUrl("/api/certificates/my-progress"), { withCredentials: true }),
+          axios.get(apiUrl("/api/placement/dashboard"), { withCredentials: true }),
         ]);
         if (!active) return;
 
@@ -45,6 +49,7 @@ const StudentDashboard = () => {
         const mentors  = mentorsRes.status === "fulfilled" ? (mentorsRes.value.data.mentors || []) : [];
         const notifs   = notifsRes.status === "fulfilled" ? (notifsRes.value.data.notifications || []) : [];
         const courses  = certRes.status === "fulfilled" ? (certRes.value.data.courses || []) : [];
+        const careerData = careerRes.status === "fulfilled" ? careerRes.value.data : null;
 
         setRealStats({
           requests:      requests.length,
@@ -54,6 +59,11 @@ const StudentDashboard = () => {
         setTopMentors(mentors.slice(0, 3));
         setRecentNotifs(notifs.slice(0, 5));
         setCourseCerts(courses);
+        if (careerData) {
+          setRecommendedJobs(careerData.recommendedJobs || []);
+          setRecMode(careerData.recommendationMode || "no_skills");
+          setStudentSkillsList(careerData.studentSkills || []);
+        }
       } catch (err) {
         console.error("Dashboard fetch error:", err.message);
       }
@@ -354,6 +364,108 @@ const StudentDashboard = () => {
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      {/* Recommended Jobs Based on Skills */}
+      <div className="card" data-testid="student-recommended-jobs-section">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <RiBriefcaseLine size={20} color="#06b6d4" />
+              <h3 style={{ fontWeight: 700, margin: 0, fontSize: '1.05rem' }}>Recommended Jobs for Your Skills</h3>
+            </div>
+            <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+              {recMode === 'skills_matched' && studentSkillsList.length > 0
+                ? `Matched with your skills: ${studentSkillsList.slice(0, 5).join(', ')}`
+                : recMode === 'no_skills'
+                ? 'Add skills in your profile to unlock personalized job matches.'
+                : `No exact matches yet for ${studentSkillsList.slice(0, 4).join(', ')}.`}
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <Link to="/career" style={{ fontSize: '0.8rem', color: '#a78bfa', textDecoration: 'none', fontWeight: 600 }}>Career Hub →</Link>
+            <Link to="/jobs" style={{ fontSize: '0.8rem', color: '#22d3ee', textDecoration: 'none', fontWeight: 600 }}>All Jobs →</Link>
+          </div>
+        </div>
+
+        {recommendedJobs.length === 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', padding: '1rem', borderRadius: '0.85rem', border: '1px solid var(--border-color)' }}>
+            <span style={{ color: '#94a3b8', fontSize: '0.85rem' }}>
+              {recMode === 'no_skills'
+                ? 'Update your SkillSync profile or Career Profile with your skills to see tailored opportunities.'
+                : 'No open roles currently match your listed skills. Explore all active jobs or update your skills.'}
+            </span>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <Link to="/career-profile" className="btn-secondary" style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}>Update Skills</Link>
+              <Link to="/jobs" className="btn-primary" style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}>Browse Jobs</Link>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem' }}>
+            {recommendedJobs.slice(0, 4).map((job) => (
+              <div
+                key={job.id}
+                style={{
+                  padding: '1rem',
+                  borderRadius: '0.875rem',
+                  border: '1px solid rgba(6,182,212,0.28)',
+                  background: 'rgba(6,182,212,0.05)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '0.7rem',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>{job.title}</div>
+                      <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+                        {job.companyName} {job.location ? `• ${job.location}` : ''}
+                      </div>
+                    </div>
+                    {job.matchScore > 0 ? (
+                      <span className="badge badge-green">{job.matchScore}% Match</span>
+                    ) : (
+                      <span className="badge badge-primary">{job.employmentType || 'Open'}</span>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.6rem' }}>
+                    {(job.matchedSkills?.length ? job.matchedSkills : job.skills || []).slice(0, 4).map((sk) => (
+                      <span
+                        key={sk}
+                        style={{
+                          fontSize: '0.72rem',
+                          padding: '0.18rem 0.5rem',
+                          borderRadius: '9999px',
+                          background: job.matchedSkills?.includes(sk) ? 'rgba(16,185,129,0.14)' : 'rgba(139,92,246,0.14)',
+                          color: job.matchedSkills?.includes(sk) ? '#10b981' : '#8b5cf6',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {job.matchedSkills?.includes(sk) ? `✓ ${sk}` : sk}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
+                  <span style={{ fontSize: '0.76rem', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                    <RiMapPinLine /> {job.workMode || 'On-site'} {job.salary ? `• ${job.salary}` : ''}
+                  </span>
+                  <Link
+                    to={`/jobs/${job.id}`}
+                    className="btn-primary"
+                    style={{ padding: '0.42rem 0.8rem', fontSize: '0.78rem' }}
+                  >
+                    View Job
+                  </Link>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

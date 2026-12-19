@@ -255,6 +255,158 @@ function serializeJob(job, companyProfile = null) {
   };
 }
 
+const SKILL_ALIASES = {
+  reactjs: "react",
+  "react.js": "react",
+  "react js": "react",
+  nodejs: "node",
+  "node.js": "node",
+  "node js": "node",
+  expressjs: "express",
+  "express.js": "express",
+  nextjs: "next",
+  "next.js": "next",
+  vuejs: "vue",
+  "vue.js": "vue",
+  tailwindcss: "tailwind",
+  "tailwind css": "tailwind",
+  html5: "html",
+  css3: "css",
+  cpp: "c++",
+  "c sharp": "c#",
+  csharp: "c#",
+  mongo: "mongodb",
+  "mongo db": "mongodb",
+  postgres: "postgresql",
+  js: "javascript",
+  ts: "typescript",
+  py: "python",
+  uiux: "ui/ux",
+  "ui / ux": "ui/ux",
+  "ui ux": "ui/ux",
+  "web-designing": "web design",
+  "web designing": "web design",
+};
+
+function normalizeSkillToken(raw) {
+  const cleaned = String(raw || "")
+    .toLowerCase()
+    .replace(/[_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  return SKILL_ALIASES[cleaned] || cleaned;
+}
+
+function getAllStudentSkills(user) {
+  if (!user) return [];
+  const raw = [
+    user.primarySkill,
+    ...parseSkillsList(user.careerSkills),
+    ...parseSkillsList(user.skills_offered),
+    ...parseSkillsList(user.skills_wanted),
+  ];
+  const seen = new Set();
+  const unique = [];
+  for (const item of raw) {
+    const clean = String(item || "").trim();
+    const norm = normalizeSkillToken(clean);
+    if (clean && norm && !seen.has(norm)) {
+      seen.add(norm);
+      unique.push(clean);
+    }
+  }
+  return unique;
+}
+
+function buildWordBoundaryRegex(term) {
+  return new RegExp(`(^|[^a-z0-9+#.])${escapeRegex(term)}([^a-z0-9+#.]|$)`, "i");
+}
+
+function recommendJobsBySkills(jobs = [], user, limit = 6) {
+  const studentSkills = getAllStudentSkills(user);
+  const studentNorms = studentSkills.map((s) => ({
+    label: s,
+    norm: normalizeSkillToken(s),
+  }));
+
+  if (studentNorms.length === 0) {
+    return {
+      studentSkills,
+      recommendationMode: "no_skills",
+      recommendedJobs: jobs.slice(0, limit).map((j) => ({
+        ...serializeJob(j),
+        matchedSkills: [],
+        matchScore: 0,
+      })),
+    };
+  }
+
+  const scored = jobs.map((job) => {
+    const jobSkills = Array.isArray(job.skills) ? job.skills : parseSkillsList(job.skills);
+    const titleLower = String(job.title || "").toLowerCase();
+    const matchedLabels = [];
+    const matchedNorms = new Set();
+
+    for (const js of jobSkills) {
+      const jsNorm = normalizeSkillToken(js);
+      if (!jsNorm) continue;
+      if (studentNorms.some((sn) => sn.norm === jsNorm) && !matchedNorms.has(jsNorm)) {
+        matchedNorms.add(jsNorm);
+        matchedLabels.push(js);
+      }
+    }
+
+    for (const sn of studentNorms) {
+      if (!matchedNorms.has(sn.norm) && sn.norm.length >= 2) {
+        if (buildWordBoundaryRegex(sn.norm).test(titleLower)) {
+          matchedNorms.add(sn.norm);
+          matchedLabels.push(sn.label);
+        }
+      }
+    }
+
+    const totalRef = Math.max(jobSkills.length, matchedLabels.length, 1);
+    const matchScore =
+      matchedLabels.length > 0
+        ? Math.min(100, Math.round((matchedLabels.length / totalRef) * 100))
+        : 0;
+
+    return {
+      job,
+      matchedSkills: matchedLabels,
+      matchCount: matchedLabels.length,
+      matchScore,
+    };
+  });
+
+  const matchedOnly = scored
+    .filter((entry) => entry.matchCount > 0)
+    .sort((a, b) => {
+      if (b.matchCount !== a.matchCount) return b.matchCount - a.matchCount;
+      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+      return new Date(b.job.createdAt || 0) - new Date(a.job.createdAt || 0);
+    });
+
+  if (matchedOnly.length > 0) {
+    return {
+      studentSkills,
+      recommendationMode: "skills_matched",
+      recommendedJobs: matchedOnly.slice(0, limit).map((entry) => ({
+        ...serializeJob(entry.job),
+        matchedSkills: entry.matchedSkills,
+        matchScore: entry.matchScore,
+      })),
+    };
+  }
+
+  return {
+    studentSkills,
+    recommendationMode: "no_matches",
+    recommendedJobs: [],
+  };
+}
+
 module.exports = {
   UPLOADS_ROOT,
   RESUMES_DIR,
@@ -280,4 +432,7 @@ module.exports = {
   adminPct,
   adminGrowthPct,
   serializeJob,
+  normalizeSkillToken,
+  getAllStudentSkills,
+  recommendJobsBySkills,
 };

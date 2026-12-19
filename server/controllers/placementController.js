@@ -20,6 +20,7 @@ const {
   getProfileCompletion,
   getPrimaryResumeForStudent,
   skillDemandPercent,
+  recommendJobsBySkills,
   resolveResumeFilePath,
   serializeJob,
   timeAgo,
@@ -75,7 +76,7 @@ exports.getStudentCareerDashboard = async (req, res) => {
       StudentExperience.countDocuments({ student: studentId }),
       StudentProject.countDocuments({ student: studentId }),
       ExternalCertificate.countDocuments({ student: studentId }),
-      Job.find({ status: "active" }).sort({ createdAt: -1 }).limit(12).lean(),
+      Job.find({ status: "active" }).sort({ createdAt: -1 }).lean(),
     ]);
 
     const shortlistedCount = applications.filter((a) =>
@@ -83,20 +84,12 @@ exports.getStudentCareerDashboard = async (req, res) => {
     ).length;
 
     const appliedJobIds = new Set(applications.map((a) => String(a.job?._id || a.job)));
-    const studentSkills = parseSkillsList(
-      req.user.careerSkills?.length ? req.user.careerSkills : req.user.skills_offered
-    );
-    const skillLower = studentSkills.map((s) => s.toLowerCase());
-
-    const recommendedJobs = activeJobs
-      .filter((j) => !appliedJobIds.has(String(j._id)))
-      .sort((a, b) => {
-        const aHits = (a.skills || []).filter((s) => skillLower.includes(s.toLowerCase())).length;
-        const bHits = (b.skills || []).filter((s) => skillLower.includes(s.toLowerCase())).length;
-        return bHits - aHits;
-      })
-      .slice(0, 6)
-      .map((j) => serializeJob(j));
+    const unappliedActiveJobs = activeJobs.filter((j) => !appliedJobIds.has(String(j._id)));
+    const {
+      studentSkills,
+      recommendationMode,
+      recommendedJobs,
+    } = recommendJobsBySkills(unappliedActiveJobs, req.user, 6);
 
     const profileCompletion = getProfileCompletion(req.user, {
       resumes: resumes.length,
@@ -142,6 +135,8 @@ exports.getStudentCareerDashboard = async (req, res) => {
         companyName: iv.job?.companyName || "",
       })),
       recommendedJobs,
+      recommendationMode,
+      studentSkills,
       skillDemand: skillDemandPercent(studentSkills, activeJobs),
     });
   } catch (err) {

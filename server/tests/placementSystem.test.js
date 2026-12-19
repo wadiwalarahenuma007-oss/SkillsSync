@@ -484,6 +484,16 @@ test("Full Phase 2 Placement, Company, Student, Admin, Upload & Notification Int
     200
   );
 
+  // Student finds jobs & verifies skills-based recommendations on career dashboard
+  const careerDashRes = await apiJson("GET", "/api/placement/dashboard", { cookie: student1Cookie });
+  assert.equal(careerDashRes.status, 200);
+  assert.equal(careerDashRes.data.recommendationMode, "skills_matched");
+  assert.ok(careerDashRes.data.recommendedJobs.some((j) => j.id === secondJobId && j.matchScore > 0));
+  assert.equal(
+    careerDashRes.data.recommendedJobs.find((j) => j.id === secondJobId).matchedSkills.length > 0,
+    true
+  );
+
   // Student applies to 2nd job and withdraws cleanly
   const apply2 = await apiJson("POST", `/api/jobs/${secondJobId}/apply`, { cookie: student1Cookie });
   const app2Id = apply2.data.application.id;

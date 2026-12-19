@@ -51,6 +51,8 @@ const CareerHub = () => {
 
   const stats = data?.stats || {};
   const recommendedJobs = data?.recommendedJobs || [];
+  const recMode = data?.recommendationMode || "no_skills";
+  const studentSkills = data?.studentSkills || [];
   const recentApps = data?.recentApplications || [];
   const interviews = data?.upcomingInterviews || [];
   const skillDemand = data?.skillDemand || [];
@@ -117,14 +119,28 @@ const CareerHub = () => {
           <div className="career-header">
             <div>
               <h2 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700 }}>Recommended Opportunities</h2>
-              <p className="career-subtitle">Based on your SkillSync &amp; Career skills</p>
+              <p className="career-subtitle">
+                {recMode === "skills_matched" && studentSkills.length > 0
+                  ? `Matched to your skills: ${studentSkills.slice(0, 5).join(", ")}`
+                  : recMode === "no_skills"
+                  ? "Add your skills in Career Profile for personalized job recommendations"
+                  : "Based on your SkillSync & Career skills"}
+              </p>
             </div>
             <Link to="/jobs" className="career-btn-sm">View all jobs</Link>
           </div>
 
           {recommendedJobs.length === 0 ? (
             <div className="career-empty">
-              No active recommendations available right now. Browse all open positions!
+              <p style={{ margin: "0 0 0.75rem" }}>
+                {recMode === "no_matches"
+                  ? "No active roles matched your current skills right now. Browse all jobs or update your skills!"
+                  : "No active recommendations available right now. Browse all open positions!"}
+              </p>
+              <div style={{ display: "flex", justifyContent: "center", gap: "0.65rem", flexWrap: "wrap" }}>
+                <Link to="/career-profile" className="btn-secondary">Update Skills</Link>
+                <Link to="/jobs" className="btn-primary">Browse All Jobs</Link>
+              </div>
             </div>
           ) : (
             <div className="career-cards-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
@@ -137,8 +153,29 @@ const CareerHub = () => {
                         {job.companyName}
                       </p>
                     </div>
-                    <span className="badge badge-primary">{job.employmentType}</span>
+                    {job.matchScore > 0 ? (
+                      <span className="badge badge-green">{job.matchScore}% Match</span>
+                    ) : (
+                      <span className="badge badge-primary">{job.employmentType}</span>
+                    )}
                   </div>
+                  {(job.matchedSkills?.length > 0 || job.skills?.length > 0) && (
+                    <div className="career-skills-wrap">
+                      {(job.matchedSkills?.length ? job.matchedSkills : job.skills).slice(0, 4).map((sk) => (
+                        <span
+                          key={sk}
+                          className="career-skill-chip"
+                          style={
+                            job.matchedSkills?.includes(sk)
+                              ? { borderColor: "rgba(16,185,129,0.45)", color: "#10b981", background: "rgba(16,185,129,0.12)" }
+                              : undefined
+                          }
+                        >
+                          {job.matchedSkills?.includes(sk) ? `✓ ${sk}` : sk}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <div className="career-meta-row">
                     {job.location && (
                       <span className="career-meta-item"><RiMapPinLine /> {job.location}</span>

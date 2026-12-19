@@ -82,7 +82,7 @@ export default function Navbar() {
 
   return (
     <nav
-      className={`fixed z-50 flex items-center justify-between w-full max-w-6xl px-6 mx-auto rounded-full top-3 left-4 right-4 sm:px-8 navbar-glass transition-all duration-300 ease-in-out ${isScrolled ? "h-16 scrolled" : "h-20"
+      className={`fixed z-50 flex items-center justify-between max-w-6xl px-4 sm:px-8 mx-auto rounded-full top-3 left-3 right-3 sm:left-4 sm:right-4 navbar-glass transition-all duration-300 ease-in-out ${isScrolled ? "h-16 scrolled" : "h-20"
         }`}
     >
       {/* LEFT: Logo */}

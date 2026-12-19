@@ -11,7 +11,13 @@ import {
   RiEyeLine,
   RiFileAddLine,
   RiFileTextLine,
+  RiGithubLine,
+  RiGlobalLine,
   RiGraduationCapLine,
+  RiLinkedinBoxLine,
+  RiMailLine,
+  RiMapPinLine,
+  RiPhoneLine,
   RiSaveLine,
   RiSparklingLine,
   RiToolsLine,
@@ -946,17 +952,37 @@ const ResumeStudio = () => {
                   {formData.personal.fullName.trim() || "Your Full Name"}
                 </h2>
                 {contactMeta.length > 0 && (
-                  <p className="rs-paper-meta">{contactMeta.join("  |  ")}</p>
+                  <p className="rs-paper-meta">
+                    {formData.personal.email.trim() && (
+                      <span className="rs-paper-chip"><RiMailLine size={13} /> {formData.personal.email.trim()}</span>
+                    )}
+                    {formData.personal.phone.trim() && (
+                      <span className="rs-paper-chip"><RiPhoneLine size={13} /> {formData.personal.phone.trim()}</span>
+                    )}
+                    {formData.personal.location.trim() && (
+                      <span className="rs-paper-chip"><RiMapPinLine size={13} /> {formData.personal.location.trim()}</span>
+                    )}
+                  </p>
                 )}
                 {linkMeta.length > 0 && (
-                  <p className="rs-paper-links">{linkMeta.join("  |  ")}</p>
+                  <p className="rs-paper-links">
+                    {formData.personal.linkedin.trim() && (
+                      <span className="rs-paper-chip"><RiLinkedinBoxLine size={13} /> {formData.personal.linkedin.trim()}</span>
+                    )}
+                    {formData.personal.github.trim() && (
+                      <span className="rs-paper-chip"><RiGithubLine size={13} /> {formData.personal.github.trim()}</span>
+                    )}
+                    {formData.personal.portfolio.trim() && (
+                      <span className="rs-paper-chip"><RiGlobalLine size={13} /> {formData.personal.portfolio.trim()}</span>
+                    )}
+                  </p>
                 )}
               </header>
 
               {formData.summary.trim() && (
                 <section className="rs-paper-section">
                   <h3 className="rs-paper-heading">Professional Summary</h3>
-                  <p className="rs-paper-text">{formData.summary.trim()}</p>
+                  <p className="rs-paper-summary-box">{formData.summary.trim()}</p>
                 </section>
               )}
 
@@ -983,7 +1009,7 @@ const ResumeStudio = () => {
                           {[exp.role.trim(), exp.company.trim()].filter(Boolean).join(" — ")}
                         </span>
                         {exp.duration.trim() && (
-                          <span className="rs-paper-item-sub">{exp.duration.trim()}</span>
+                          <span className="rs-paper-item-badge">{exp.duration.trim()}</span>
                         )}
                       </div>
                       {exp.responsibilities.trim() && (
@@ -1010,17 +1036,17 @@ const ResumeStudio = () => {
                       <div className="rs-paper-item-row">
                         <span className="rs-paper-item-title">{pr.name.trim() || "Project"}</span>
                         {pr.technologies.trim() && (
-                          <span className="rs-paper-item-sub">{pr.technologies.trim()}</span>
+                          <span className="rs-paper-item-badge">{pr.technologies.trim()}</span>
                         )}
                       </div>
                       {pr.description.trim() && (
-                        <p className="rs-paper-text" style={{ marginTop: "0.2rem" }}>
+                        <p className="rs-paper-text" style={{ marginTop: "0.24rem" }}>
                           {pr.description.trim()}
                         </p>
                       )}
                       {pr.link.trim() && (
-                        <p className="rs-paper-links" style={{ marginTop: "0.18rem" }}>
-                          Link: {pr.link.trim()}
+                        <p className="rs-paper-links" style={{ marginTop: "0.2rem" }}>
+                          <span className="rs-paper-chip"><RiGlobalLine size={12} /> {pr.link.trim()}</span>
                         </p>
                       )}
                     </div>
@@ -1036,19 +1062,17 @@ const ResumeStudio = () => {
                       <div className="rs-paper-item-row">
                         <span className="rs-paper-item-title">{ed.institution.trim() || "Institution"}</span>
                         {(ed.startYear.trim() || ed.endYear.trim()) && (
-                          <span className="rs-paper-item-sub">
+                          <span className="rs-paper-item-badge">
                             {[ed.startYear.trim(), ed.endYear.trim()].filter(Boolean).join(" – ")}
                           </span>
                         )}
                       </div>
                       {(ed.degree.trim() || ed.fieldOfStudy.trim() || ed.grade.trim()) && (
-                        <p className="rs-paper-text">
-                          {[
-                            [ed.degree.trim(), ed.fieldOfStudy.trim()].filter(Boolean).join(" in "),
-                            ed.grade.trim() ? `Grade/CGPA: ${ed.grade.trim()}` : "",
-                          ]
-                            .filter(Boolean)
-                            .join("  |  ")}
+                        <p className="rs-paper-text" style={{ marginTop: "0.18rem" }}>
+                          {[ed.degree.trim(), ed.fieldOfStudy.trim()].filter(Boolean).join(" in ")}
+                          {ed.grade.trim() && (
+                            <span className="rs-paper-grade-pill">Grade/CGPA: {ed.grade.trim()}</span>
+                          )}
                         </p>
                       )}
                     </div>
@@ -1059,19 +1083,21 @@ const ResumeStudio = () => {
               {filledCerts.length > 0 && (
                 <section className="rs-paper-section">
                   <h3 className="rs-paper-heading">Certifications</h3>
-                  <ul className="rs-paper-bullets">
+                  <div>
                     {filledCerts.map((cert, idx) => (
-                      <li key={`p-cert-${idx}`}>
-                        {[
-                          cert.name.trim(),
-                          cert.organization.trim(),
-                          cert.completionDate.trim() ? `(${cert.completionDate.trim()})` : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" — ")}
-                      </li>
+                      <div key={`p-cert-${idx}`} className="rs-paper-cert-row">
+                        <div>
+                          <strong style={{ color: "#0f172a" }}>{cert.name.trim() || "Certificate"}</strong>
+                          {cert.organization.trim() && (
+                            <span style={{ color: "#475569" }}> — {cert.organization.trim()}</span>
+                          )}
+                        </div>
+                        {cert.completionDate.trim() && (
+                          <span className="rs-paper-item-badge">{cert.completionDate.trim()}</span>
+                        )}
+                      </div>
                     ))}
-                  </ul>
+                  </div>
                 </section>
               )}
             </article>

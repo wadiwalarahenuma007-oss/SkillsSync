@@ -174,6 +174,44 @@ export function downloadStudioResumePdf(resumeTitle, rawData = {}) {
     });
   }
 
+  const writeEntryRow = (titleText, rightMeta = "") => {
+    const titleClean = safePdfText(titleText);
+    const metaClean = safePdfText(rightMeta);
+    ensureSpace(8);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(10.2);
+    pdf.setTextColor(...COLOR_INDIGO_DARK);
+
+    if (!metaClean) {
+      writeWrapped(titleClean, { fontStyle: "bold", fontSize: 10.2, lineHeight: 4.5, color: COLOR_INDIGO_DARK });
+      return;
+    }
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8.6);
+    const metaWidth = pdf.getTextWidth(metaClean);
+    const maxTitleW = Math.max(70, CONTENT_WIDTH - metaWidth - 6);
+    pdf.setFontSize(10.2);
+    const titleLines = pdf.splitTextToSize(titleClean, maxTitleW);
+
+    pdf.setTextColor(...COLOR_INDIGO_DARK);
+    pdf.text(titleLines[0] || "", MARGIN_X, y);
+    pdf.setFontSize(8.6);
+    pdf.setTextColor(...COLOR_TEAL_ACCENT);
+    pdf.text(metaClean, PAGE_WIDTH - MARGIN_X, y, { align: "right" });
+    y += 4.6;
+
+    if (titleLines.length > 1) {
+      pdf.setFontSize(10.2);
+      pdf.setTextColor(...COLOR_INDIGO_DARK);
+      for (let i = 1; i < titleLines.length; i += 1) {
+        ensureSpace(5);
+        pdf.text(titleLines[i], MARGIN_X, y);
+        y += 4.5;
+      }
+    }
+  };
+
   // Experience
   if (experience.length > 0) {
     addSection("Experience");
@@ -182,31 +220,18 @@ export function downloadStudioResumePdf(resumeTitle, rawData = {}) {
       const rolePart = safePdfText(exp.role);
       const compPart = safePdfText(exp.company);
       const durPart = safePdfText(exp.duration);
-      const titleLine = [rolePart, compPart].filter(Boolean).join(" — ");
-      writeWrapped(titleLine, {
-        fontStyle: "bold",
-        fontSize: 10.2,
-        lineHeight: 4.5,
-        color: COLOR_INDIGO_DARK,
-      });
-      if (durPart) {
-        writeWrapped(durPart, {
-          fontStyle: "bold",
-          fontSize: 8.8,
-          lineHeight: 4.2,
-          color: COLOR_TEAL_ACCENT,
-        });
-      }
+      const titleLine = [rolePart, compPart].filter(Boolean).join(" - ");
+      writeEntryRow(titleLine, durPart);
       if (exp.responsibilities) {
         const lines = safePdfText(exp.responsibilities)
           .split(/\r?\n/)
           .map((l) => l.replace(/^[-*]\s*/, "").trim())
           .filter(Boolean);
         for (const bullet of lines) {
-          writeWrapped(`- ${bullet}`, { x: MARGIN_X + 3, fontSize: 9.6, lineHeight: 4.4 });
+          writeWrapped(`- ${bullet}`, { x: MARGIN_X + 3, fontSize: 9.5, lineHeight: 4.4 });
         }
       }
-      y += 1.8;
+      y += 2.2;
     }
   }
 
@@ -217,32 +242,19 @@ export function downloadStudioResumePdf(resumeTitle, rawData = {}) {
       ensureSpace(12);
       const titlePart = safePdfText(pr.name);
       const techPart = safePdfText(pr.technologies);
-      writeWrapped(titlePart, {
-        fontStyle: "bold",
-        fontSize: 10.2,
-        lineHeight: 4.5,
-        color: COLOR_INDIGO_DARK,
-      });
-      if (techPart) {
-        writeWrapped(techPart, {
-          fontStyle: "bold",
+      writeEntryRow(titlePart, techPart);
+      if (pr.description) {
+        writeWrapped(pr.description, { x: MARGIN_X + 2.5, fontSize: 9.5, lineHeight: 4.4 });
+      }
+      if (pr.link) {
+        writeWrapped(`Link: ${safePdfText(pr.link)}`, {
+          x: MARGIN_X + 2.5,
           fontSize: 8.8,
           lineHeight: 4.2,
           color: COLOR_TEAL_ACCENT,
         });
       }
-      if (pr.description) {
-        writeWrapped(pr.description, { x: MARGIN_X + 2.5, fontSize: 9.6, lineHeight: 4.4 });
-      }
-      if (pr.link) {
-        writeWrapped(`Link: ${safePdfText(pr.link)}`, {
-          x: MARGIN_X + 2.5,
-          fontSize: 8.9,
-          lineHeight: 4.2,
-          color: COLOR_TEAL_ACCENT,
-        });
-      }
-      y += 1.8;
+      y += 2.2;
     }
   }
 
@@ -253,20 +265,7 @@ export function downloadStudioResumePdf(resumeTitle, rawData = {}) {
       ensureSpace(11);
       const inst = safePdfText(ed.institution);
       const dates = [safePdfText(ed.startYear), safePdfText(ed.endYear)].filter(Boolean).join(" - ");
-      writeWrapped(inst, {
-        fontStyle: "bold",
-        fontSize: 10.2,
-        lineHeight: 4.5,
-        color: COLOR_INDIGO_DARK,
-      });
-      if (dates) {
-        writeWrapped(dates, {
-          fontStyle: "bold",
-          fontSize: 8.8,
-          lineHeight: 4.2,
-          color: COLOR_TEAL_ACCENT,
-        });
-      }
+      writeEntryRow(inst, dates);
       const degreeLine = [safePdfText(ed.degree), safePdfText(ed.fieldOfStudy)]
         .filter(Boolean)
         .join(" in ");
@@ -274,9 +273,9 @@ export function downloadStudioResumePdf(resumeTitle, rawData = {}) {
         Boolean
       );
       if (subParts.length > 0) {
-        writeWrapped(subParts.join("  |  "), { x: MARGIN_X + 2.5, fontSize: 9.6, lineHeight: 4.4 });
+        writeWrapped(subParts.join("  |  "), { x: MARGIN_X + 2.5, fontSize: 9.5, lineHeight: 4.4 });
       }
-      y += 1.5;
+      y += 2;
     }
   }
 
@@ -284,14 +283,8 @@ export function downloadStudioResumePdf(resumeTitle, rawData = {}) {
   if (certifications.length > 0) {
     addSection("Certifications");
     for (const cert of certifications) {
-      const line = [
-        safePdfText(cert.name),
-        safePdfText(cert.organization),
-        safePdfText(cert.completionDate) ? `(${safePdfText(cert.completionDate)})` : "",
-      ]
-        .filter(Boolean)
-        .join(" — ");
-      writeWrapped(`- ${line}`, { x: MARGIN_X + 2, fontSize: 9.6, lineHeight: 4.4 });
+      const left = [safePdfText(cert.name), safePdfText(cert.organization)].filter(Boolean).join(" - ");
+      writeEntryRow(left, safePdfText(cert.completionDate));
     }
   }
 

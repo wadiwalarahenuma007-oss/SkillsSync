@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
+import { apiUrl } from "../../utils/api";
 import "../../styles/Mentor/CreateTests.css";
 import {
     RiFileList3Line,
@@ -30,7 +31,7 @@ export default function CreateTests() {
     const fetchTests = async () => {
         setLoading(true);
         try {
-            const res = await axios.get("https://skillssync-a4r9.onrender.com/api/tests/mine", { withCredentials: true });
+            const res = await axios.get(apiUrl("/api/tests/mine"), { withCredentials: true });
             setTests(res.data.tests || []);
         } catch(err) {
             console.error("Failed to fetch tests", err);
@@ -72,7 +73,7 @@ export default function CreateTests() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            await axios.post("https://skillssync-a4r9.onrender.com/api/tests", formData, { withCredentials: true });
+            await axios.post(apiUrl("/api/tests"), formData, { withCredentials: true });
             setShowModal(false);
             setFormData({
                 title: "", description: "", skill: "", difficulty: "Beginner", duration: 10, coinReward: 20,

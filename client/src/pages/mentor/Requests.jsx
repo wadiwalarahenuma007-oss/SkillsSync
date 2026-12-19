@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 import "../../styles/Mentor/Requests.css";
 
 import {
@@ -28,7 +29,7 @@ const MentorRequests = () => {
         setLoading(true);
         setError("");
         try {
-            const res = await axios.get("https://skillssync-a4r9.onrender.com/api/mentor/requests/list", {
+            const res = await axios.get(apiUrl("/api/mentor/requests/list"), {
                 withCredentials: true,
             });
             setRequests(res.data.requests || []);
@@ -46,7 +47,7 @@ const MentorRequests = () => {
         setActing(id);
         try {
             await axios.put(
-                `https://skillssync-a4r9.onrender.com/api/mentor/requests/${id}/${action}`,
+                apiUrl(`/api/mentor/requests/${id}/${action}`),
                 {},
                 { withCredentials: true }
             );
@@ -88,7 +89,7 @@ const MentorRequests = () => {
     /* ── Avatar helper ── */
     const avatarSrc = (pic) => {
         if (!pic) return null;
-        return pic.startsWith("http") ? pic : `https://skillssync-a4r9.onrender.com${pic}`;
+        return resolveAssetUrl(pic);
     };
 
     return (

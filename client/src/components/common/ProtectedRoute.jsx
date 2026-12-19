@@ -1,12 +1,22 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { ForbiddenPage } from "../../pages/errors/ErrorPages";
 
 const ProtectedRoute = ({ allowedRoles }) => {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0a0a0f", color: "white" }}>
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: "var(--page-bg, #0a0a0f)",
+          color: "var(--text-primary, #ffffff)",
+        }}
+      >
         Loading...
       </div>
     );
@@ -14,33 +24,37 @@ const ProtectedRoute = ({ allowedRoles }) => {
 
   if (!user) return <Navigate to="/login" replace />;
 
-  const activeRole = localStorage.getItem("activeRole"); // "student" | "mentor" | null
+  const activeRole = localStorage.getItem("activeRole"); // "student" | "mentor" | "company" | null
 
   // ── Admin ──────────────────────────────────────────────────────
   if (allowedRoles?.includes("admin")) {
-    return user.role === "admin" ? <Outlet /> : <Navigate to="/login" replace />;
+    return user.role === "admin" ? <Outlet /> : <ForbiddenPage />;
+  }
+
+  // ── Company / Recruiter routes ─────────────────────────────────
+  if (allowedRoles?.includes("company")) {
+    const canAccessCompany =
+      user.role === "company" ||
+      (user.isCompany === true && (!activeRole || activeRole === "company"));
+    return canAccessCompany ? <Outlet /> : <ForbiddenPage />;
   }
 
   // ── Mentor routes ──────────────────────────────────────────────
-  // Access granted if:
-  //   • user.isMentor === true AND they chose "mentor" in role modal
-  //   • OR user.role === "mentor" AND isMentor (they registered as mentor and are approved)
   if (allowedRoles?.includes("mentor")) {
     const canAccessMentor =
       user.isMentor === true &&
       user.mentorApplicationStatus === "approved" &&
       (activeRole === "mentor" || (!activeRole && user.role === "mentor"));
-    return canAccessMentor ? <Outlet /> : <Navigate to="/login" replace />;
+    return canAccessMentor ? <Outlet /> : <ForbiddenPage />;
   }
 
   // ── Student routes ─────────────────────────────────────────────
-  // Access granted if:
-  //   • Pure student: role="student" AND isMentor=false  (always allowed, ignore activeRole)
-  //   • Dual-role user who chose "student" in the role modal (activeRole="student")
   if (allowedRoles?.includes("student")) {
-    const isPureStudent = user.role === "student" && !user.isMentor;
-    const isDualRoleChoseStudent = user.isMentor === true && activeRole === "student";
-    return (isPureStudent || isDualRoleChoseStudent) ? <Outlet /> : <Navigate to="/login" replace />;
+    const isPureStudent = user.role === "student" && !user.isMentor && !user.isCompany;
+    const isDualRoleChoseStudent =
+      (user.isMentor === true || user.isCompany === true) &&
+      (activeRole === "student" || (!activeRole && user.role === "student" && !user.isMentor));
+    return isPureStudent || isDualRoleChoseStudent ? <Outlet /> : <ForbiddenPage />;
   }
 
   return <Outlet />;

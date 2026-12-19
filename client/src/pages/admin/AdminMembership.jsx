@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios"
+import { apiUrl } from "../../utils/api";
 import {
     RiVipCrownLine,
     RiUserLine,
@@ -56,7 +57,8 @@ const AdminMembership = () => {
     const fetchMembershipStats = async () => {
         try {
             const res = await axios.get(
-                "https://skillssync-a4r9.onrender.com/api/admin/membership"
+                apiUrl("/api/admin/membership"),
+                { withCredentials: true }
             );
 
             setStats(res.data);

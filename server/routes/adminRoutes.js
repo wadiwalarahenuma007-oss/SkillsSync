@@ -28,12 +28,27 @@ const {
   adminMarkCertificateVerified,
   adminRevokeCertificate,
 } = require("../controllers/certificateController");
+const {
+  getCompanies,
+  verifyCompany,
+  getCompanyById,
+  updateCompany,
+  deleteCompany,
+  getJobs: getAdminPlacementJobs,
+  approveJob,
+  updateJob: updateAdminPlacementJob,
+  deleteJob: deleteAdminPlacementJob,
+  getApplications: getAdminPlacementApplications,
+  getInterviews: getAdminPlacementInterviews,
+  getPlacementReports,
+} = require("../controllers/adminPlacementController");
+const { updateCompanyApplicationStatus } = require("../controllers/companyController");
 
-router.get("/dashboard", getDashboardStats);
-router.get("/users", getAllUsers);
-router.delete("/users/:id", deleteUser);
-router.get("/membership", getMembershipStats);
-router.get("/reports", getReportsStats);
+router.get("/dashboard", protect, authorizeRoles("admin"), getDashboardStats);
+router.get("/users", protect, authorizeRoles("admin"), getAllUsers);
+router.delete("/users/:id", protect, authorizeRoles("admin"), deleteUser);
+router.get("/membership", protect, authorizeRoles("admin"), getMembershipStats);
+router.get("/reports", protect, authorizeRoles("admin"), getReportsStats);
 
 // Mentor Applications & Verification (admin protected)
 router.get("/mentor-applications", protect, authorizeRoles("admin"), getMentorApplications);
@@ -58,5 +73,23 @@ router.delete("/requests/:id", protect, authorizeRoles("admin"), deleteRequest);
 
 router.get("/reviews", protect, authorizeRoles("admin"), getAdminReviews);
 router.delete("/reviews/:id", protect, authorizeRoles("admin"), deleteReview);
+
+// Placement & Recruitment Management (admin protected)
+router.get("/companies", protect, authorizeRoles("admin"), getCompanies);
+router.put("/companies/:id/verify", protect, authorizeRoles("admin"), verifyCompany);
+router.get("/companies/:id", protect, authorizeRoles("admin"), getCompanyById);
+router.put("/companies/:id", protect, authorizeRoles("admin"), updateCompany);
+router.delete("/companies/:id", protect, authorizeRoles("admin"), deleteCompany);
+
+router.get("/jobs", protect, authorizeRoles("admin"), getAdminPlacementJobs);
+router.put("/jobs/:id/approve", protect, authorizeRoles("admin"), approveJob);
+router.put("/jobs/:id", protect, authorizeRoles("admin"), updateAdminPlacementJob);
+router.delete("/jobs/:id", protect, authorizeRoles("admin"), deleteAdminPlacementJob);
+
+router.get("/applications", protect, authorizeRoles("admin"), getAdminPlacementApplications);
+router.put("/applications/:id/status", protect, authorizeRoles("admin"), updateCompanyApplicationStatus);
+
+router.get("/interviews", protect, authorizeRoles("admin"), getAdminPlacementInterviews);
+router.get("/placement-reports", protect, authorizeRoles("admin"), getPlacementReports);
 
 module.exports = router;

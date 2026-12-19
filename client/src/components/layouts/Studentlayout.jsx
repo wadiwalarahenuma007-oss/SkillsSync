@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import StudentSidebar from "../common/StudentSidebar";
+import NotificationBell from "../common/NotificationBell";
+import AiAssistantWidget from "../common/AiAssistantWidget";
 import { RiMenuLine } from "react-icons/ri";
 import "./Studentlayout.css";
 
@@ -29,22 +31,23 @@ const StudentLayout = () => {
         <span className="mobile-logo">
           SkillSync
         </span>
-      </header>
 
-      {/* Overlay
-      {sidebarOpen && (
-        <div
-          className="sidebar-overlay"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )} */}
+        <div style={{ marginLeft: "auto" }}>
+          <NotificationBell />
+        </div>
+      </header>
 
       {/* Main Content */}
       <main className="main-content">
+        <div className="ss-desktop-utility-bar">
+          <NotificationBell />
+        </div>
         <div className="student-page-container">
           <Outlet />
         </div>
       </main>
+
+      <AiAssistantWidget workspace="student" />
 
     </div>
   );

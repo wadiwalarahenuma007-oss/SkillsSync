@@ -6,6 +6,7 @@ import { Link, useLocation } from "react-router-dom";
 import "./Navbar.css";
 import { useTheme } from "../../context/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
+import NotificationBell from "../common/NotificationBell";
 // animation btn
 import SpecularButton from './SpecularButton';
 
@@ -24,6 +25,7 @@ export default function Navbar() {
     if (!user) return "/dashboard";
     if (user.role === "admin") return "/admin";
     const activeRole = localStorage.getItem("activeRole");
+    if (user.role === "company" || (user.isCompany && activeRole === "company")) return "/company";
     if (user.isMentor && (activeRole === "mentor" || (!activeRole && user.role === "mentor"))) return "/mentor";
     return "/dashboard";
   })();
@@ -122,7 +124,9 @@ export default function Navbar() {
         </button>
 
         {isLoggedIn ? (
-          <Link to={dashboardRoute}>
+          <>
+            <NotificationBell />
+            <Link to={dashboardRoute}>
             <SpecularButton
               size="md"
               radius={18}
@@ -144,6 +148,7 @@ export default function Navbar() {
               Dashboard
             </SpecularButton>
           </Link>
+          </>
         ) : (
           <>
             <Link
@@ -199,8 +204,9 @@ export default function Navbar() {
         )}
       </div>
 
-      {/* MOBILE: Hamburger & Theme Toggle */}
+      {/* MOBILE: Bell, Hamburger & Theme Toggle */}
       <div className="flex items-center gap-3 lg:hidden shrink-0">
+        {isLoggedIn && <NotificationBell />}
         <button
           onClick={toggleTheme}
           aria-label="Toggle Theme"

@@ -1,0 +1,319 @@
+{
+  "mode": "EXECUTE",
+  "database": "skillsync",
+  "timestamp": "2026-12-16T11:22:00.638Z",
+  "backupVerification": [
+    {
+      "label": "careerconnect_local",
+      "database": "CareerConnect",
+      "exportedAt": "2026-12-15T17:21:13.608Z",
+      "collections": 17,
+      "totalDocuments": 68,
+      "verified": true
+    },
+    {
+      "label": "skillsync_atlas",
+      "database": "skillsync",
+      "exportedAt": "2026-12-15T17:21:16.193Z",
+      "collections": 15,
+      "totalDocuments": 110,
+      "verified": true
+    }
+  ],
+  "sourceCounts": {
+    "users": 7,
+    "companyprofiles": 3,
+    "jobs": 12,
+    "resumes": 5,
+    "applications": 6,
+    "interviews": 2,
+    "savedjobs": 5,
+    "careertips": 10,
+    "testimonials": 4,
+    "studenteducations": 0,
+    "studentexperiences": 0,
+    "studentprojects": 0,
+    "studentcertificates": 0,
+    "notifications": 14
+  },
+  "targetCountsBefore": {
+    "users": 11,
+    "companyprofiles": 0,
+    "jobs": 0,
+    "resumes": 0,
+    "applications": 0,
+    "interviews": 0,
+    "savedjobs": 0,
+    "careertips": 0,
+    "testimonials": 0,
+    "studenteducations": 0,
+    "studentexperiences": 0,
+    "studentprojects": 0,
+    "externalcertificates": 0,
+    "studentcertificates": 1,
+    "notifications": 32
+  },
+  "userMappings": [
+    {
+      "email": "vanshsurve30@gmail.com",
+      "sourceId": "6b1fa7273dd447ea56901048",
+      "targetId": "6a897ad452f0ea1061b63330",
+      "action": "merged",
+      "sourceRole": "student",
+      "preservedRole": "student",
+      "dualRoleFlags": {
+        "isMentor": true,
+        "isCompany": false
+      },
+      "fieldsEnriched": [
+        "phone",
+        "careerSkills",
+        "resumeFilename",
+        "resumeUploadedAt"
+      ]
+    },
+    {
+      "email": "vaibhav123@gmail.com",
+      "sourceId": "6b1fa7273dd447ea5690104d",
+      "targetId": "6b1fa7273dd447ea5690104d",
+      "action": "inserted",
+      "sourceRole": "student",
+      "preservedRole": "student"
+    },
+    {
+      "email": "vanshtech@gmail.com",
+      "sourceId": "6b1fa7273dd447ea56901051",
+      "targetId": "6b1fa7273dd447ea56901051",
+      "action": "inserted",
+      "sourceRole": "company",
+      "preservedRole": "company"
+    },
+    {
+      "email": "vediotech@gmail.com",
+      "sourceId": "6b1fa7273dd447ea56901054",
+      "targetId": "6b1fa7273dd447ea56901054",
+      "action": "inserted",
+      "sourceRole": "company",
+      "preservedRole": "company"
+    },
+    {
+      "email": "wadiwalarahenuma007@gmail.com",
+      "sourceId": "6b1fa7273dd447ea56901057",
+      "targetId": "6b1961b49b26a25f3731b478",
+      "action": "merged",
+      "sourceRole": "company",
+      "preservedRole": "student",
+      "dualRoleFlags": {
+        "isMentor": true,
+        "isCompany": true
+      },
+      "fieldsEnriched": [
+        "isCompany",
+        "companyName",
+        "companyWebsite",
+        "phone"
+      ]
+    },
+    {
+      "email": "rahenumawadiwala007@gmail.com",
+      "sourceId": "6b1fa7273dd447ea5690105a",
+      "targetId": "6b1fa7273dd447ea5690105a",
+      "action": "inserted",
+      "sourceRole": "student",
+      "preservedRole": "student"
+    },
+    {
+      "email": "rahenumawadiwala123@gmail.com",
+      "sourceId": "6b1fa7273dd447ea5690105d",
+      "targetId": "6b1fa7273dd447ea5690105d",
+      "action": "inserted",
+      "sourceRole": "student",
+      "preservedRole": "student"
+    }
+  ],
+  "idMaps": {
+    "users": 7,
+    "companyProfiles": 3,
+    "jobs": 12,
+    "resumes": 4,
+    "applications": 6
+  },
+  "operations": {
+    "users": {
+      "inserted": 5,
+      "merged": 2,
+      "skipped": 0,
+      "failed": 0
+    },
+    "companyprofiles": {
+      "inserted": 3,
+      "skipped": 0,
+      "failed": 0
+    },
+    "jobs": {
+      "inserted": 12,
+      "skipped": 0,
+      "failed": 0
+    },
+    "resumes": {
+      "inserted": 4,
+      "skipped": 0,
+      "failed": 1
+    },
+    "applications": {
+      "inserted": 6,
+      "skipped": 0,
+      "failed": 0
+    },
+    "interviews": {
+      "inserted": 2,
+      "skipped": 0,
+      "failed": 0
+    },
+    "savedjobs": {
+      "inserted": 2,
+      "skipped": 3,
+      "failed": 0
+    },
+    "careertips": {
+      "inserted": 10,
+      "skipped": 0,
+      "failed": 0
+    },
+    "testimonials": {
+      "inserted": 4,
+      "skipped": 0,
+      "failed": 0
+    },
+    "studenteducations": {
+      "inserted": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "studentexperiences": {
+      "inserted": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "studentprojects": {
+      "inserted": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "externalcertificates": {
+      "inserted": 0,
+      "skipped": 0,
+      "failed": 0
+    },
+    "notifications": {
+      "inserted": 14,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "files": {
+    "planned": 6,
+    "copied": 6,
+    "alreadyExists": 0,
+    "missingSource": 1,
+    "details": [
+      {
+        "kind": "avatar",
+        "recordId": "6b1fa7273dd447ea5690104d",
+        "status": "copied",
+        "destPath": "C:\\Users\\HP\\Desktop\\SkillSync\\server\\uploads\\student_7_1788516195.jpg"
+      },
+      {
+        "kind": "avatar",
+        "recordId": "6b1fa7273dd447ea5690105a",
+        "status": "copied",
+        "destPath": "C:\\Users\\HP\\Desktop\\SkillSync\\server\\uploads\\student_11_1789908488.jpg"
+      },
+      {
+        "kind": "resume",
+        "recordId": "6b1fa7273dd447ea56901087",
+        "status": "copied",
+        "destPath": "C:\\Users\\HP\\Desktop\\SkillSync\\server\\uploads\\resumes\\resume_6_1788516026.pdf"
+      },
+      {
+        "kind": "resume",
+        "recordId": "6b1fa7273dd447ea5690108a",
+        "status": "copied",
+        "destPath": "C:\\Users\\HP\\Desktop\\SkillSync\\server\\uploads\\resumes\\resume_7_1788516210.pdf"
+      },
+      {
+        "kind": "resume",
+        "recordId": "6b1fa7273dd447ea56901090",
+        "status": "copied",
+        "destPath": "C:\\Users\\HP\\Desktop\\SkillSync\\server\\uploads\\resumes\\resume_11_1789930873.pdf"
+      },
+      {
+        "kind": "resume",
+        "recordId": "6b1fa7273dd447ea56901093",
+        "status": "copied",
+        "destPath": "C:\\Users\\HP\\Desktop\\SkillSync\\server\\uploads\\resumes\\resume_11_1789968658.pdf"
+      }
+    ]
+  },
+  "exceptions": [
+    {
+      "collection": "resumes",
+      "sourceId": "6b1fa7273dd447ea5690108d",
+      "filePath": "Uploads/Resumes/resume_11_1789906484.pdf",
+      "reason": "Source resume file missing on disk (Uploads/Resumes/resume_11_1789906484.pdf); skipped to prevent broken file link"
+    },
+    {
+      "collection": "applications",
+      "sourceId": "6b1fa7273dd447ea5690109f",
+      "reason": "Referenced resume 6b1fa7273dd447ea5690108d missing on disk; application migrated cleanly with resume=null"
+    },
+    {
+      "collection": "savedjobs",
+      "sourceId": "6b1fbf19fd7e1f0eefe0e242",
+      "reason": "Orphaned savedjob excluded from migration (student_id=6b1fbefb20f8da1523b19481, job_id=6b1fa7273dd447ea56901084)"
+    },
+    {
+      "collection": "savedjobs",
+      "sourceId": "6b1fbf1dfd7e1f0eefe0e243",
+      "reason": "Orphaned savedjob excluded from migration (student_id=6b1fbefb20f8da1523b19481, job_id=6b1fa7273dd447ea56901081)"
+    },
+    {
+      "collection": "savedjobs",
+      "sourceId": "6b1fcefcfd7e1f0eefe0e244",
+      "reason": "Orphaned savedjob excluded from migration (student_id=6b1fceb420f8da1523b19cf6, job_id=6b1fa7273dd447ea56901084)"
+    }
+  ],
+  "integrityChecks": {
+    "userRoleDistribution": {
+      "mentor": 4,
+      "student": 9,
+      "admin": 1,
+      "company": 2
+    },
+    "dualRoleCompanyAccounts": 1,
+    "duplicateEmailsDetected": 0,
+    "orphanedJobsInDb": 0,
+    "orphanedApplicationsInDb": 0,
+    "orphanedInterviewsInDb": 0,
+    "orphanedSavedJobsInDb": 0,
+    "testimonialsInDb": 4,
+    "officialStudentCertificatesCount": 1
+  },
+  "targetCountsAfter": {
+    "users": 16,
+    "companyprofiles": 3,
+    "jobs": 12,
+    "resumes": 4,
+    "applications": 6,
+    "interviews": 2,
+    "savedjobs": 2,
+    "careertips": 10,
+    "testimonials": 4,
+    "studenteducations": 0,
+    "studentexperiences": 0,
+    "studentprojects": 0,
+    "externalcertificates": 0,
+    "studentcertificates": 1,
+    "notifications": 46
+  }
+}

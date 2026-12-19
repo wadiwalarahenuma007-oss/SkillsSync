@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import AdminSidebar from "../common/AdminsSidebar";
+import NotificationBell from "../common/NotificationBell";
 import { RiMenuLine } from "react-icons/ri";
 import "./AdminLayout.css";
 
@@ -30,10 +31,17 @@ const AdminLayout = () => {
                     SkillSync Admin
                 </span>
 
+                <div style={{ marginLeft: "auto" }}>
+                    <NotificationBell />
+                </div>
+
             </header>
 
             {/* Main Content */}
             <main className="admin-main-content">
+                <div className="ss-desktop-utility-bar">
+                    <NotificationBell />
+                </div>
                 <div className="admin-page-container">
                     <Outlet />
                 </div>

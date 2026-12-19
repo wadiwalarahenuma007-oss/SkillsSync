@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 import "../../styles/Mentor/MentorSessions.css";
 import {
   RiCalendarLine, RiAddLine, RiSearchLine, RiLoader4Line,
@@ -40,7 +41,7 @@ export default function MentorSessions() {
   const fetchSessions = async () => {
     setLoading(true);
     try {
-      const res = await axios.get("https://skillssync-a4r9.onrender.com/api/sessions/mentor", { withCredentials: true });
+      const res = await axios.get(apiUrl("/api/sessions/mentor"), { withCredentials: true });
       setSessions(res.data.sessions || []);
     } catch (err) {
       console.error("Mentor sessions fetch error:", err.message);
@@ -51,7 +52,7 @@ export default function MentorSessions() {
 
   // const fetchStudents = async () => {
   //   try {
-  //     const res = await axios.get("https://skillssync-a4r9.onrender.com/api/mentor/students", { withCredentials: true });
+  //     const res = await axios.get(apiUrl("/api/mentor/students"), { withCredentials: true });
   //     setMyStudents(res.data.students || []);
   //   } catch (err) {
   //     // not critical
@@ -60,7 +61,7 @@ export default function MentorSessions() {
 
   const fetchStudents = async () => {
     try {
-      const res = await axios.get("https://skillssync-a4r9.onrender.com/api/mentor/students", {
+      const res = await axios.get(apiUrl("/api/mentor/students"), {
         withCredentials: true
       });
 
@@ -86,7 +87,7 @@ export default function MentorSessions() {
     if (!form.title || !form.studentId) return alert("Title and student are required.");
     setSaving(true);
     try {
-      await axios.post("https://skillssync-a4r9.onrender.com/api/sessions", form, { withCredentials: true });
+      await axios.post(apiUrl("/api/sessions"), form, { withCredentials: true });
       setShowCreate(false);
       setForm({ studentId: "", skill: "", title: "", description: "", scheduledDate: "", startTime: "", duration: "60 min", meetingLink: "" });
       fetchSessions();
@@ -99,7 +100,7 @@ export default function MentorSessions() {
 
   const updateStatus = async (id, status) => {
     try {
-      await axios.put(`https://skillssync-a4r9.onrender.com/api/sessions/${id}/status`, { status }, { withCredentials: true });
+      await axios.put(apiUrl(`/api/sessions/${id}/status`), { status }, { withCredentials: true });
       setSessions(prev => prev.map(s => s._id === id ? { ...s, status } : s));
     } catch (err) {
       alert("Failed to update status.");
@@ -110,7 +111,7 @@ export default function MentorSessions() {
     if (!linkInput.trim()) return;
     setSaving(true);
     try {
-      await axios.put(`https://skillssync-a4r9.onrender.com/api/sessions/${showLinkModal}/meeting-link`, { meetingLink: linkInput.trim() }, { withCredentials: true });
+      await axios.put(apiUrl(`/api/sessions/${showLinkModal}/meeting-link`), { meetingLink: linkInput.trim() }, { withCredentials: true });
       setSessions(prev => prev.map(s => s._id === showLinkModal ? { ...s, meetingLink: linkInput.trim() } : s));
       setShowLinkModal(null);
       setLinkInput("");
@@ -214,7 +215,7 @@ export default function MentorSessions() {
                   color: "#fff", fontWeight: 700, fontSize: "0.9rem", flexShrink: 0,
                 }}>
                   {student.profilePicture
-                    ? <img src={student.profilePicture.startsWith("http") ? student.profilePicture : `https://skillssync-a4r9.onrender.com/${student.profilePicture.replace(/^\//, "")}`} alt={student.name} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
+                    ? <img src={resolveAssetUrl(student.profilePicture)} alt={student.name} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
                     : initials}
                 </div>
 

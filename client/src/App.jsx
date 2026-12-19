@@ -1,6 +1,13 @@
 import React from 'react'
-import Navbar from './components/landing/Navbar'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Link } from 'react-router-dom'
+import { useAuth } from './context/AuthContext'
+import {
+  NotFoundPage,
+  ForbiddenPage,
+  ServerErrorPage,
+  NetworkErrorPage,
+  MaintenancePage,
+} from './pages/errors/ErrorPages'
 
 // master pages link
 import Landing from './pages/Landing'
@@ -48,17 +55,61 @@ import MentorWallet from './pages/mentor/Wallet'
 import BecomeMentor from "./pages/student/BecomeMentor"
 import MentorChat from './pages/mentor/Chat';
 import Certificates from './pages/student/Certificates';
+import CareerHub from './pages/student/CareerHub';
+import FindJobs from './pages/student/FindJobs';
+import JobDetails from './pages/student/JobDetails';
+import SavedJobs from './pages/student/SavedJobs';
+import MyApplications from './pages/student/MyApplications';
+import ShortlistedJobs from './pages/student/ShortlistedJobs';
+import StudentInterviews from './pages/student/StudentInterviews';
+import CareerProfile from './pages/student/CareerProfile';
+import ResumeStudio from './pages/student/ResumeStudio';
+import ResumeAnalyzer from './pages/student/ResumeAnalyzer';
+import CareerTips from './pages/student/CareerTips';
 import AdminCertificates from './pages/admin/AdminCertificates';
+import AdminCompanies from './pages/admin/AdminCompanies';
+import AdminPlacementJobs from './pages/admin/AdminPlacementJobs';
+import AdminPlacementApps from './pages/admin/AdminPlacementApps';
+import AdminPlacementInterviews from './pages/admin/AdminPlacementInterviews';
+import AdminPlacementReports from './pages/admin/AdminPlacementReports';
 import VerifyCertificate from './pages/public/VerifyCertificate';
+import CompanyLayout from './components/layouts/CompanyLayout';
+import CompanyDashboard from './pages/company/CompanyDashboard';
+import PostJob from './pages/company/PostJob';
+import ManageJobs from './pages/company/ManageJobs';
+import CompanyApplications from './pages/company/CompanyApplications';
+import ShortlistedCandidates from './pages/company/ShortlistedCandidates';
+import FindCandidates from './pages/company/FindCandidates';
+import CandidateDetails from './pages/company/CandidateDetails';
+import CompanyInterviews from './pages/company/CompanyInterviews';
+import CompanyProfilePage from './pages/company/CompanyProfilePage';
 
 // Admin routes
 
 
 
 const App = () => {
+  const { networkIssue, dismissNetworkIssue } = useAuth();
+
+  if (import.meta.env.VITE_MAINTENANCE_MODE === "true") {
+    return <MaintenancePage />;
+  }
+
   return (
     <div className=''>
-      {/* <Navbar /> */}
+      {networkIssue && (
+        <div className="ss-net-banner" role="status" aria-live="polite">
+          <span style={{ fontSize: "0.85rem", fontWeight: 500 }}>
+            Connection problem detected.
+          </span>
+          <Link to="/network-error" className="ss-net-btn primary">
+            Details
+          </Link>
+          <button type="button" className="ss-net-btn" onClick={dismissNetworkIssue}>
+            Dismiss
+          </button>
+        </div>
+      )}
       <div className="flex-1">
         <Routes>
 
@@ -84,7 +135,19 @@ const App = () => {
               <Route path="/sessions"       element={<StudentSessions />} />
               <Route path="/chat"           element={<Chat />} />
               <Route path="/notifications"  element={<Notifications />} />
-              <Route path="/become-mentor" element={<BecomeMentor />}/>    
+              <Route path="/become-mentor" element={<BecomeMentor />}/>
+              <Route path="/career"         element={<CareerHub />} />
+              <Route path="/jobs"           element={<FindJobs />} />
+              <Route path="/jobs/:id"       element={<JobDetails />} />
+              <Route path="/saved-jobs"     element={<SavedJobs />} />
+              <Route path="/applications"   element={<MyApplications />} />
+              <Route path="/shortlisted"    element={<ShortlistedJobs />} />
+              <Route path="/interviews"     element={<StudentInterviews />} />
+              <Route path="/career-profile" element={<CareerProfile />} />
+              <Route path="/resumes"        element={<CareerProfile initialTab="resumes" />} />
+              <Route path="/resume-studio"          element={<ResumeStudio />} />
+              <Route path="/resume-studio/analyze"  element={<ResumeAnalyzer />} />
+              <Route path="/career-tips"            element={<CareerTips />} />
             </Route>
           </Route>
 
@@ -97,10 +160,15 @@ const App = () => {
               <Route path='certificates' element={<AdminCertificates />} />
               <Route path='skills'       element={<AdminSkills />} />
               <Route path='requests'    element={<AdminSkillRequests />} />
-              <Route path='reviews'     element={<AdminReviews />} />
-              <Route path='membership'  element={<AdminMembership />} />
-              <Route path='reports'     element={<AdminReports />} />
-              <Route path='notifications' element={<Notifications />} />
+              <Route path='reviews'           element={<AdminReviews />} />
+              <Route path='membership'        element={<AdminMembership />} />
+              <Route path='reports'           element={<AdminReports />} />
+              <Route path='companies'         element={<AdminCompanies />} />
+              <Route path='jobs'              element={<AdminPlacementJobs />} />
+              <Route path='applications'      element={<AdminPlacementApps />} />
+              <Route path='interviews'        element={<AdminPlacementInterviews />} />
+              <Route path='placement-reports' element={<AdminPlacementReports />} />
+              <Route path='notifications'     element={<Notifications />} />
             </Route>
           </Route>
 
@@ -122,6 +190,31 @@ const App = () => {
               <Route path='/mentor/notifications'  element={<Notifications />} />
             </Route>
           </Route>
+
+          {/* ── Company / Recruiter routes (role: company or isCompany) ── */}
+          <Route element={<ProtectedRoute allowedRoles={["company"]} />}>
+            <Route path="/company" element={<CompanyLayout />}>
+              <Route index                        element={<CompanyDashboard />} />
+              <Route path="post-job"              element={<PostJob />} />
+              <Route path="jobs"                  element={<ManageJobs />} />
+              <Route path="jobs/:id/edit"         element={<PostJob />} />
+              <Route path="applications"          element={<CompanyApplications />} />
+              <Route path="shortlisted"           element={<ShortlistedCandidates />} />
+              <Route path="candidates"            element={<FindCandidates />} />
+              <Route path="candidates/:studentId" element={<CandidateDetails />} />
+              <Route path="interviews"            element={<CompanyInterviews />} />
+              <Route path="profile"               element={<CompanyProfilePage />} />
+              <Route path="notifications"         element={<Notifications />} />
+            </Route>
+          </Route>
+
+          {/* ── System & Error Pages ── */}
+          <Route path="/403"           element={<ForbiddenPage />} />
+          <Route path="/404"           element={<NotFoundPage />} />
+          <Route path="/500"           element={<ServerErrorPage />} />
+          <Route path="/network-error" element={<NetworkErrorPage />} />
+          <Route path="/maintenance"   element={<MaintenancePage />} />
+          <Route path="*"              element={<NotFoundPage />} />
 
         </Routes>
       </div>

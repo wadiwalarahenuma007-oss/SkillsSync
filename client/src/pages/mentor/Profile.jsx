@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { resolveAssetUrl } from "../../utils/api";
 import "../../styles/Mentor/Profile.css";
 
 import {
@@ -19,8 +20,6 @@ import {
   RiCheckLine,
   RiLoader4Line,
 } from "react-icons/ri";
-
-const API = "https://skillssync-a4r9.onrender.com";
 
 const MentorProfile = () => {
   const navigate = useNavigate();
@@ -46,8 +45,7 @@ const MentorProfile = () => {
   /* ── Avatar — could be a server path or empty ── */
   const getAvatarSrc = (pic) => {
     if (!pic) return null;
-    if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
-    return `${API}${pic}`;
+    return resolveAssetUrl(pic);
   };
   const avatarSrc = getAvatarSrc(user?.profilePicture);
 

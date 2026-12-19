@@ -1,6 +1,8 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
+import { useNotifications } from "../../context/NotificationContext";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 import { Link } from "react-router-dom"
 import LogoDark from "../../assets/Logo-dark.png";
 import React, { useEffect, useState } from "react";
@@ -21,6 +23,10 @@ import {
     RiLogoutBoxLine,
     RiBellLine,
     RiAwardLine,
+    RiBuildingLine,
+    RiBriefcaseLine,
+    RiFileUserLine,
+    RiCalendarCheckLine,
 } from "react-icons/ri";
 
 import "./AdminSidebar.css";
@@ -77,16 +83,43 @@ const adminLinks = [
         label: "Reports",
     },
     {
+        to: "/admin/companies",
+        icon: <RiBuildingLine />,
+        label: "Companies",
+    },
+    {
+        to: "/admin/jobs",
+        icon: <RiBriefcaseLine />,
+        label: "Placement Jobs",
+    },
+    {
+        to: "/admin/applications",
+        icon: <RiFileUserLine />,
+        label: "Job Applications",
+    },
+    {
+        to: "/admin/interviews",
+        icon: <RiCalendarCheckLine />,
+        label: "Interviews",
+    },
+    {
+        to: "/admin/placement-reports",
+        icon: <RiBarChartLine />,
+        label: "Placement Stats",
+    },
+    {
         to: "/admin/notifications",
         icon: <RiBellLine />,
         label: "Notifications",
+        badge: true,
     },
 ];
 
 const AdminSidebar = ({ isOpen, onClose }) => {
     const { isDark, toggleTheme } = useTheme();
     const { user, setUser } = useAuth();
-    const avatarUrl = user?.profilePicture;
+    const { unreadCount } = useNotifications();
+    const avatarUrl = user?.profilePicture ? resolveAssetUrl(user.profilePicture) : null;
 
     const navigate = useNavigate();
 
@@ -95,13 +128,14 @@ const AdminSidebar = ({ isOpen, onClose }) => {
 
     const confirmLogout = async () => {
         try {
-            await fetch("https://skillssync-a4r9.onrender.com/api/auth/logout", {
+            await fetch(apiUrl("/api/auth/logout"), {
                 method: "POST",
                 credentials: "include",
             });
         } catch (error) {
             console.error("LOGOUT ERROR:", error);
         } finally {
+            localStorage.removeItem("activeRole");
             setUser(null);
             navigate("/");
         }
@@ -199,9 +233,20 @@ const AdminSidebar = ({ isOpen, onClose }) => {
                                 {link.icon}
                             </span>
 
-                            <span>
+                            <span style={{ flex: 1 }}>
                                 {link.label}
                             </span>
+                            {link.badge && unreadCount > 0 && (
+                                <span style={{
+                                    minWidth: 18, height: 18, borderRadius: "9999px",
+                                    background: "#7c3aed", color: "#fff",
+                                    fontSize: "0.65rem", fontWeight: 700,
+                                    display: "flex", alignItems: "center", justifyContent: "center",
+                                    padding: "0 4px",
+                                }}>
+                                    {unreadCount > 99 ? "99+" : unreadCount}
+                                </span>
+                            )}
                         </NavLink>
                     ))}
 

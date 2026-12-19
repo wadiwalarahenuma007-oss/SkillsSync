@@ -7,6 +7,7 @@ import {
 
 import "../../styles/Admin/AdminUsers.css";
 import axios from "axios";
+import { apiUrl } from "../../utils/api";
 // const demoUsers = [
 //     {
 //         id: 1,
@@ -79,7 +80,8 @@ const AdminUsers = () => {
     const fetchUsers = async () => {
         try {
             const response = await axios.get(
-                "https://skillssync-a4r9.onrender.com/api/admin/users"
+                apiUrl("/api/admin/users"),
+                { withCredentials: true }
             );
 
             if (response.data.success) {
@@ -103,7 +105,8 @@ const AdminUsers = () => {
 
         try {
             await axios.delete(
-                `https://skillssync-a4r9.onrender.com/api/admin/users/${id}`
+                apiUrl(`/api/admin/users/${id}`),
+                { withCredentials: true }
             );
 
             fetchUsers();
@@ -216,7 +219,7 @@ const AdminUsers = () => {
 
                             {filteredUsers.map((user) => (
 
-                                <tr key={user.id}>
+                                <tr key={user._id || user.id}>
 
                                     {/* User */}
                                     <td>

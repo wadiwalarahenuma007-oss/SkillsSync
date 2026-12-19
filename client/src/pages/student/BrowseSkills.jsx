@@ -1,6 +1,7 @@
 import axios from "axios";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiUrl } from "../../utils/api";
 import "../../styles/Student/BrowseSkills.css"
 import { FiVideo } from "react-icons/fi";
 import {
@@ -216,7 +217,7 @@ const BrowseSkills = () => {
                 setError("");
 
                 const response = await axios.get(
-                    "https://skillssync-a4r9.onrender.com/api/skills"
+                    apiUrl("/api/skills")
                 );
 
                 if (response.data.success) {

@@ -11,6 +11,7 @@ import {
 } from "react-icons/ri";
 
 import axios from "axios";
+import { apiUrl } from "../../utils/api";
 
 import "../../styles/Admin/AdminSkills.css";
 
@@ -47,7 +48,7 @@ const AdminSkills = () => {
       setLoading(true);
 
       const response = await axios.get(
-        "https://skillssync-a4r9.onrender.com/api/skills"
+        apiUrl("/api/skills")
       );
 
       if (response.data.success) {
@@ -157,14 +158,15 @@ const AdminSkills = () => {
 
 
       const response = await axios.post(
-        "https://skillssync-a4r9.onrender.com/api/skills",
+        apiUrl("/api/skills"),
         {
           name: formData.name.trim(),
           category: formData.category.trim(),
           description: formData.description.trim(),
           level: formData.level,
           // icon: formData.icon.trim(),
-        }
+        },
+        { withCredentials: true }
       );
 
 
@@ -232,7 +234,8 @@ const AdminSkills = () => {
     try {
 
       await axios.delete(
-        `https://skillssync-a4r9.onrender.com/api/skills/${id}`
+        apiUrl(`/api/skills/${id}`),
+        { withCredentials: true }
       );
 
       setSkills((prev) =>
@@ -257,8 +260,9 @@ const AdminSkills = () => {
       setSaving(true);
 
       const response = await axios.put(
-        `https://skillssync-a4r9.onrender.com/api/skills/${editingSkill._id}`,
-        formData
+        apiUrl(`/api/skills/${editingSkill._id}`),
+        formData,
+        { withCredentials: true }
       );
 
       if (response.data.success) {

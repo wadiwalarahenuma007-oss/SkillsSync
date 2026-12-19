@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import axios from "axios";
+import { apiUrl } from "../../utils/api";
 import "../../styles/Mentor/Dashboard.css";
 
 import {
@@ -54,8 +55,8 @@ const MentorDashboard = () => {
       setLoading(true);
       try {
         const [reqRes, sessRes] = await Promise.allSettled([
-          axios.get("https://skillssync-a4r9.onrender.com/api/mentor/requests/list", { withCredentials: true }),
-          axios.get("https://skillssync-a4r9.onrender.com/api/sessions/mentor", { withCredentials: true }),
+          axios.get(apiUrl("/api/mentor/requests/list"), { withCredentials: true }),
+          axios.get(apiUrl("/api/sessions/mentor"), { withCredentials: true }),
         ]);
 
         const allRequests = reqRes.status === "fulfilled" ? (reqRes.value.data.requests || []) : [];

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 import "../../styles/Student/Sessions.css";
 
 import {
@@ -39,7 +40,7 @@ const StudentSessions = () => {
   const fetchSessions = async () => {
     setLoading(true);
     try {
-      const res = await axios.get("https://skillssync-a4r9.onrender.com/api/sessions/mine", { withCredentials: true });
+      const res = await axios.get(apiUrl("/api/sessions/mine"), { withCredentials: true });
       setSessions(res.data.sessions || []);
     } catch (err) {
       console.error("Sessions fetch error:", err.message);
@@ -166,7 +167,7 @@ const StudentSessions = () => {
               const mentor = session.mentor || {};
               const initials = getInitials(mentor.name || "M");
               const picUrl = mentor.profilePicture
-                ? (mentor.profilePicture.startsWith("http") ? mentor.profilePicture : `https://skillssync-a4r9.onrender.com/${mentor.profilePicture.replace(/^\//, "")}`)
+                ? resolveAssetUrl(mentor.profilePicture)
                 : null;
 
               return (

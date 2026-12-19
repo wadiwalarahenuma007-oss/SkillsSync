@@ -153,6 +153,134 @@
         0 8px 25px rgba(124, 58, 237, 0.12);
 }
 
+/* =========================================================
+   EXPANDABLE NAV GROUP (CAREER HUB)
+   ========================================================= */
+
+.nav-group {
+    margin-bottom: 0.2rem;
+}
+
+.nav-group-header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 0.65rem;
+    border: 1px solid transparent;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.nav-group-header.is-child-active {
+    background: rgba(139, 92, 246, 0.08);
+    border-color: rgba(139, 92, 246, 0.25);
+}
+
+.sidebar .nav-link.nav-group-link {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.nav-group-header.is-child-active .nav-group-link {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.nav-group-toggle {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    margin-right: 0.25rem;
+    border-radius: 0.5rem;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.25s ease;
+}
+
+.nav-group-toggle:hover {
+    background: rgba(139, 92, 246, 0.12);
+    color: var(--text-primary);
+}
+
+.nav-group-toggle svg {
+    transition: transform 0.25s ease;
+}
+
+.nav-group-toggle.open svg {
+    transform: rotate(180deg);
+}
+
+.nav-submenu-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        grid-template-rows 0.26s ease,
+        opacity 0.22s ease,
+        visibility 0.26s ease;
+}
+
+.nav-submenu-collapse.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+}
+
+.nav-submenu-inner {
+    overflow: hidden;
+}
+
+.nav-submenu-body {
+    margin: 0.25rem 0 0.35rem 0.65rem;
+    padding-left: 0.55rem;
+    border-left: 1px solid rgba(139, 92, 246, 0.25);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.nav-submenu-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.nav-submenu-heading {
+    margin: 0.45rem 0.55rem 0.2rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted, #64748b);
+}
+
+.sidebar .nav-link.nav-sub-link {
+    padding: 0.52rem 0.65rem;
+    margin-bottom: 0.05rem;
+    font-size: 0.81rem;
+    gap: 0.6rem;
+    border-radius: 0.55rem;
+}
+
+body.light .sidebar .nav-link.active {
+    color: #6d28d9;
+}
+
+body.light .nav-group-header.is-child-active {
+    background: rgba(124, 58, 237, 0.07);
+    border-color: rgba(124, 58, 237, 0.2);
+}
+
+body.light .nav-submenu-body {
+    border-left-color: rgba(124, 58, 237, 0.22);
+}
+
 
 /* =========================================================
    BOTTOM AREA

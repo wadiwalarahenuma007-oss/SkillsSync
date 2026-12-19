@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
+import { apiUrl } from '../../utils/api';
 import ConversationsPanel from '../../components/chat/ConversationsPanel';
 import ChatWindow from '../../components/chat/ChatWindow';
 import RightPanel from '../../components/chat/RightPanel';
@@ -21,7 +22,7 @@ const Chat = () => {
     setLoadingConvs(true);
     try {
       // ?role=student — only conversations where this user is the STUDENT
-      const res = await axios.get('https://skillssync-a4r9.onrender.com/api/chat/conversations?role=student', { withCredentials: true });
+      const res = await axios.get(apiUrl('/api/chat/conversations?role=student'), { withCredentials: true });
       setConversations(res.data.conversations || []);
     } catch (err) { console.error(err); }
     finally { setLoadingConvs(false); }
@@ -34,10 +35,10 @@ const Chat = () => {
   //   setMobileChatOpen(true);
   //   setLoadingMsgs(true);
   //   try {
-  //     const res = await axios.get(`https://skillssync-a4r9.onrender.com/api/chat/conversations/${id}/messages`, { withCredentials: true });
+  //     const res = await axios.get(apiUrl(`/api/chat/conversations/${id}/messages`), { withCredentials: true });
   //     setMessages(res.data.messages || []);
 
-  //     await axios.put(`https://skillssync-a4r9.onrender.com/api/chat/conversations/${id}/read`, {}, { withCredentials: true });
+  //     await axios.put(apiUrl(`/api/chat/conversations/${id}/read`), {}, { withCredentials: true });
 
   //     setConversations(prev => prev.map(c => c._id === id ? { ...c, studentUnread: 0, mentorUnread: 0 } : c));
   //   } catch (err) { console.error(err); }
@@ -55,14 +56,14 @@ const Chat = () => {
 
     try {
       const res = await axios.get(
-        `https://skillssync-a4r9.onrender.com/api/chat/conversations/${id}/messages`,
+        apiUrl(`/api/chat/conversations/${id}/messages`),
         { withCredentials: true }
       );
 
       setMessages(res.data.messages || []);
 
       await axios.put(
-        `https://skillssync-a4r9.onrender.com/api/chat/conversations/${id}/read`,
+        apiUrl(`/api/chat/conversations/${id}/read`),
         {},
         { withCredentials: true }
       );
@@ -98,7 +99,7 @@ const Chat = () => {
   const handleSendMessage = async (conversationId, text, type = 'text') => {
     try {
       const res = await axios.post(
-        `https://skillssync-a4r9.onrender.com/api/chat/conversations/${conversationId}/messages`,
+        apiUrl(`/api/chat/conversations/${conversationId}/messages`),
         { text, type },
         { withCredentials: true }
       );

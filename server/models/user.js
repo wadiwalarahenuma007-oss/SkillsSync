@@ -19,15 +19,40 @@ const userSchema = new mongoose.Schema(
 
         password: {
             type: String,
-            required: true,
+            required: function () {
+                return this.authProvider === "local";
+            },
             minlength: 6,
             select: false,
+        },
+
+        googleId: {
+            type: String,
+            sparse: true,
+            unique: true,
+        },
+
+        githubId: {
+            type: String,
+            sparse: true,
+            unique: true,
+        },
+
+        authProvider: {
+            type: String,
+            enum: ["local", "google", "github", "hybrid"],
+            default: "local",
+        },
+
+        emailVerified: {
+            type: Boolean,
+            default: false,
         },
 
         // User Role
         role: {
             type: String,
-            enum: ["student", "mentor", "admin"],
+            enum: ["student", "mentor", "company", "admin"],
             default: "student",
         },
         mentorApplicationStatus: {
@@ -40,9 +65,65 @@ const userSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+        isCompany: {
+            type: Boolean,
+            default: false,
+        },
         canTeach: {
             type: Boolean,
             default: false,
+        },
+
+        // Contact, Academic & Company Details (for Placement & Recruiter roles)
+        phone: {
+            type: String,
+            default: "",
+        },
+        course: {
+            type: String,
+            default: "",
+        },
+        university: {
+            type: String,
+            default: "",
+        },
+        dob: {
+            type: Date,
+            default: null,
+        },
+        gender: {
+            type: String,
+            default: "",
+        },
+        languages: {
+            type: String,
+            default: "",
+        },
+        careerSkills: {
+            type: [String],
+            default: [],
+        },
+        careerAvailability: {
+            type: String,
+            default: "",
+        },
+        resumeFilename: {
+            type: String,
+            default: "",
+        },
+        resumeUploadedAt: {
+            type: Date,
+            default: null,
+        },
+        companyName: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+        companyWebsite: {
+            type: String,
+            default: "",
+            trim: true,
         },
         // Register Form
         // primarySkill: {
@@ -186,7 +267,10 @@ userSchema.pre("save", async function () {
 // Compare Password
 // =======================
 userSchema.methods.matchPassword = async function (enteredPassword) {
-    return await bcrypt.compare(enteredPassword, this.password);
+    if (!this.password) return false;
+    // Support legacy $2y$ bcrypt prefixes transparently without mutating stored hashes
+    const normalizedHash = String(this.password).replace(/^\$2y\$/, "$2a$");
+    return await bcrypt.compare(enteredPassword, normalizedHash);
 };
 
 // =======================

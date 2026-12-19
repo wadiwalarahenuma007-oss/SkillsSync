@@ -1,16 +1,32 @@
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { FcGoogle } from "react-icons/fc";
 import { FiEye, FiEyeOff, FiMail, FiLock, FiX } from "react-icons/fi";
-import { Link } from "react-router-dom";
 import Popup from "../common/Popup";
 import { apiUrl } from "../../utils/api";
+import { OAUTH_ERROR_MESSAGES, resolveLoginAction } from "../../utils/authHelpers";
+
+const GithubLogo = ({ className = "w-6 h-6" }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+    />
+  </svg>
+);
 
 const LoginForm = () => {
   const navigate  = useNavigate();
-  const { setUser } = useAuth();
+  const location  = useLocation();
+  const { setUser, refreshUser } = useAuth();
 
   const [email,        setEmail]        = useState("");
   const [password,     setPassword]     = useState("");
@@ -23,10 +39,18 @@ const LoginForm = () => {
   const [popupType,    setPopupType]    = useState("error");
 
   // After success popup is confirmed, what to do
-  const [pendingAction, setPendingAction] = useState(null); // "dashboard" | "mentor" | "choose" | "admin"
+  const [pendingAction, setPendingAction] = useState(null); // "dashboard" | "mentor" | "company" | "choose" | "admin"
+  const [loggedUser, setLoggedUser] = useState(null);
 
   // Role-choose modal (shown AFTER success popup OK)
   const [showRoleModal, setShowRoleModal] = useState(false);
+
+  // Google account-link verification modal state (when matching local email exists)
+  const [linkModalOpen,    setLinkModalOpen]    = useState(false);
+  const [linkEmail,        setLinkEmail]        = useState("");
+  const [linkPassword,     setLinkPassword]     = useState("");
+  const [linkLoading,      setLinkLoading]      = useState(false);
+  const [linkError,        setLinkError]        = useState("");
 
   // ── Forgot Password modal state ──────────────────────────────
   const [showForgot,        setShowForgot]        = useState(false);
@@ -87,6 +111,125 @@ const LoginForm = () => {
     }
   };
 
+  /* ── Handle OAuth callback query params and expired sessions ── */
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const oauthError = params.get("oauth_error");
+    const googleAuth = params.get("google_auth");
+    const githubAuth = params.get("github_auth");
+    const googleAction = params.get("google_action");
+    const sessionState = params.get("session");
+    const paramEmail = params.get("email");
+
+    if (sessionState === "expired") {
+      setPopupMessage("Your session has expired. Please log in again.");
+      setPopupType("warning");
+      setPopupOpen(true);
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    if (oauthError) {
+      const warningCodes = [
+        "cancelled",
+        "github_cancelled",
+        "mentor_pending",
+        "not_configured",
+        "github_not_configured",
+      ];
+      setPopupMessage(OAUTH_ERROR_MESSAGES[oauthError] || OAUTH_ERROR_MESSAGES.oauth_failed);
+      setPopupType(warningCodes.includes(oauthError) ? "warning" : "error");
+      setPopupOpen(true);
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    if (googleAction === "link_required") {
+      setLinkEmail(paramEmail || "");
+      setLinkPassword("");
+      setLinkError("");
+      setLinkModalOpen(true);
+      axios
+        .get(apiUrl("/api/auth/google/pending"), { withCredentials: true })
+        .then((res) => {
+          if (res.data?.pending?.email) setLinkEmail(res.data.pending.email);
+        })
+        .catch(() => {});
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    if (googleAuth === "success" || githubAuth === "success") {
+      const providerLabel = githubAuth === "success" ? "GitHub" : "Google";
+      (async () => {
+        const fetched = await refreshUser?.();
+        if (fetched) {
+          setLoggedUser(fetched);
+          const action = resolveLoginAction(fetched);
+          navigate("/login", { replace: true });
+          if (action === "choose") {
+            setShowRoleModal(true);
+          } else if (action === "admin") {
+            navigate("/admin", { replace: true });
+          } else if (action === "company") {
+            localStorage.setItem("activeRole", "company");
+            navigate("/company", { replace: true });
+          } else if (action === "mentor") {
+            localStorage.setItem("activeRole", "mentor");
+            navigate("/mentor", { replace: true });
+          } else {
+            localStorage.removeItem("activeRole");
+            navigate("/dashboard", { replace: true });
+          }
+        } else {
+          setPopupMessage(`Could not verify your ${providerLabel} sign-in session. Please try again.`);
+          setPopupType("error");
+          setPopupOpen(true);
+          navigate("/login", { replace: true });
+        }
+      })();
+    }
+  }, [location.search]);
+
+  /* ── Handle verified password linking for matching local account ── */
+  const handleGoogleLinkSubmit = async (e) => {
+    e.preventDefault();
+    setLinkError("");
+    if (!linkPassword) {
+      setLinkError("Please enter your SkillSync password.");
+      return;
+    }
+    setLinkLoading(true);
+    try {
+      const res = await axios.post(
+        apiUrl("/api/auth/google/link"),
+        { password: linkPassword },
+        { withCredentials: true }
+      );
+      if (res.data?.success && res.data?.user) {
+        const authedUser = res.data.user;
+        setLinkModalOpen(false);
+        setUser(authedUser);
+        setLoggedUser(authedUser);
+        setPendingAction(resolveLoginAction(authedUser));
+        setPopupMessage("Google account verified and linked! 🎉");
+        setPopupType("success");
+        setPopupOpen(true);
+      }
+    } catch (err) {
+      if (err.response?.data?.pending) {
+        setLinkModalOpen(false);
+        setPopupMessage(err.response.data.message);
+        setPopupType("warning");
+        setPopupOpen(true);
+        return;
+      }
+      setLinkError(err.response?.data?.message || "Password verification failed.");
+    } finally {
+      setLinkLoading(false);
+    }
+  };
+
   /* ── Handle login submit ── */
   const HandleSubmit = async (e) => {
     e.preventDefault();
@@ -109,19 +252,9 @@ const LoginForm = () => {
       if (res.data.success) {
         const user = res.data.user;
         setUser(user);
+        setLoggedUser(user);
 
-        // Decide what to do AFTER the success popup OK is clicked
-        let action;
-        if (user.role === "admin") {
-          action = "admin";
-        } else if (user.isMentor === true) {
-          // isMentor=true regardless of role (could be "student" or "mentor")
-          // → always show the choose popup so they pick which dashboard
-          action = "choose";
-        } else {
-          // Pure student (role="student", isMentor=false)
-          action = "dashboard";
-        }
+        const action = resolveLoginAction(user);
 
         setPendingAction(action);
         setPopupMessage("Login Successful! 🎉");
@@ -155,6 +288,7 @@ const LoginForm = () => {
     if (pendingAction === "admin")     { navigate("/admin");     return; }
     if (pendingAction === "dashboard") { localStorage.removeItem("activeRole"); navigate("/dashboard"); return; }
     if (pendingAction === "mentor")    { localStorage.setItem("activeRole", "mentor"); navigate("/mentor"); return; }
+    if (pendingAction === "company")   { localStorage.setItem("activeRole", "company"); navigate("/company"); return; }
     if (pendingAction === "choose")    { setShowRoleModal(true); return; }
   };
 
@@ -233,11 +367,35 @@ const LoginForm = () => {
           <div className="flex-1 h-px bg-gray-300 dark:bg-slate-600"></div>
         </div>
 
-        {/* Google */}
-        <button type="button" className="flex items-center justify-center w-full gap-2 p-4 transition border border-slate-300 dark:border-slate-600 rounded-xl hover:bg-indigo-600 hover:text-white">
-          <FcGoogle className="w-6 h-6" />
-          Continue with Google
-        </button>
+        {/* Google & GitHub OAuth */}
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              window.location.href = apiUrl(
+                `/api/auth/google?mode=login&origin=${encodeURIComponent(window.location.origin)}`
+              );
+            }}
+            className="flex items-center justify-center w-full gap-2 p-4 transition border cursor-pointer border-slate-300 dark:border-slate-600 rounded-xl hover:bg-indigo-600 hover:text-white"
+          >
+            <FcGoogle className="w-6 h-6" />
+            Continue with Google
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              window.location.href = apiUrl(
+                `/api/auth/github?mode=login&origin=${encodeURIComponent(window.location.origin)}`
+              );
+            }}
+            className="flex items-center justify-center w-full gap-2 p-4 transition border cursor-pointer border-slate-300 dark:border-slate-600 rounded-xl hover:bg-indigo-600 hover:text-white"
+            data-testid="github-login-btn"
+          >
+            <GithubLogo className="w-6 h-6" />
+            Continue with GitHub
+          </button>
+        </div>
 
         {/* Sign Up */}
         <p className="mt-3 text-center text-slate-900 dark:text-slate-300">
@@ -259,6 +417,95 @@ const LoginForm = () => {
         }}
         onConfirm={handlePopupConfirm}
       />
+
+      {/* ── Google Account Verification Link Modal ── */}
+      {linkModalOpen && (
+        <div
+          style={{
+            position: "fixed", inset: 0, zIndex: 10001,
+            background: "rgba(0,0,0,0.68)", backdropFilter: "blur(4px)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            padding: "1rem",
+          }}
+          onClick={() => setLinkModalOpen(false)}
+        >
+          <div
+            style={{
+              background: "var(--card-bg, #0f172a)",
+              border: "1px solid var(--border-color, rgba(255,255,255,0.12))",
+              borderRadius: 20,
+              padding: "2rem",
+              width: "100%",
+              maxWidth: 420,
+              color: "var(--text-primary, #f8fafc)",
+              boxShadow: "0 30px 60px rgba(0,0,0,0.5)",
+              position: "relative",
+            }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="google-link-title"
+          >
+            <button
+              type="button"
+              onClick={() => setLinkModalOpen(false)}
+              aria-label="Close"
+              style={{
+                position: "absolute", top: 14, right: 14,
+                background: "transparent", border: "none", color: "var(--text-secondary, #94a3b8)",
+                cursor: "pointer", fontSize: "1.2rem",
+              }}
+            >
+              <FiX />
+            </button>
+            <h2 id="google-link-title" style={{ margin: "0 0 0.4rem", fontSize: "1.25rem", fontWeight: 700 }}>
+              Verify Identity to Link Google
+            </h2>
+            <p style={{ margin: "0 0 1.25rem", fontSize: "0.875rem", color: "var(--text-secondary, #94a3b8)", lineHeight: 1.5 }}>
+              An existing SkillSync account matches <strong>{linkEmail || "your Google email"}</strong>. Enter your SkillSync password once to link Google Sign-In securely.
+            </p>
+            <form onSubmit={handleGoogleLinkSubmit}>
+              <label htmlFor="google-link-password" style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, marginBottom: "0.4rem" }}>
+                SkillSync Password
+              </label>
+              <input
+                id="google-link-password"
+                type="password"
+                value={linkPassword}
+                onChange={(e) => setLinkPassword(e.target.value)}
+                placeholder="Enter your existing password"
+                style={{
+                  width: "100%", padding: "0.8rem 0.9rem", borderRadius: 12,
+                  border: "1px solid var(--border-color, #334155)",
+                  background: "var(--input-bg, #1e293b)",
+                  color: "var(--text-primary, #e2e8f0)",
+                  marginBottom: "0.9rem", boxSizing: "border-box",
+                }}
+              />
+              {linkError && (
+                <p style={{
+                  margin: "0 0 0.9rem", color: "#f87171", fontSize: "0.83rem",
+                  background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)",
+                  padding: "0.5rem 0.75rem", borderRadius: 8,
+                }}>
+                  {linkError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={linkLoading}
+                style={{
+                  width: "100%", padding: "0.85rem", borderRadius: 12, border: "none",
+                  background: "linear-gradient(135deg,#2563eb,#7c3aed)", color: "#fff",
+                  fontWeight: 600, fontSize: "0.95rem", cursor: linkLoading ? "not-allowed" : "pointer",
+                }}
+              >
+                {linkLoading ? "Verifying..." : "Verify & Link Google"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ── Role-choose modal — appears AFTER success popup OK ── */}
       {showRoleModal && (
@@ -282,46 +529,69 @@ const LoginForm = () => {
               Choose Account Type
             </h2>
             <p style={{ color: "#94a3b8", fontSize: "0.875rem", marginBottom: "2rem", lineHeight: 1.6 }}>
-              You have both <strong style={{ color: "#818cf8" }}>Student</strong> and{" "}
-              <strong style={{ color: "#a78bfa" }}>Mentor</strong> access.<br />
+              Your account has multiple SkillSync workspace roles.<br />
               Which dashboard would you like to open?
             </p>
 
-            <button
-              style={{
-                width: "100%", padding: "0.9rem", marginBottom: "0.75rem",
-                background: "linear-gradient(135deg, #2563eb, #4f46e5)",
-                border: "none", borderRadius: 12,
-                color: "#fff", fontSize: "1rem", fontWeight: 600,
-                cursor: "pointer", transition: "opacity 0.2s",
-              }}
-              onMouseOver={(e) => e.currentTarget.style.opacity = "0.9"}
-              onMouseOut={(e) => e.currentTarget.style.opacity = "1"}
-              onClick={() => {
-                localStorage.setItem("activeRole", "student");
-                navigate("/dashboard");
-              }}
-            >
-              🎓 Student Dashboard
-            </button>
+            {(loggedUser?.role === "student" || loggedUser?.isMentor) && (
+              <button
+                style={{
+                  width: "100%", padding: "0.9rem", marginBottom: "0.75rem",
+                  background: "linear-gradient(135deg, #2563eb, #4f46e5)",
+                  border: "none", borderRadius: 12,
+                  color: "#fff", fontSize: "1rem", fontWeight: 600,
+                  cursor: "pointer", transition: "opacity 0.2s",
+                }}
+                onMouseOver={(e) => e.currentTarget.style.opacity = "0.9"}
+                onMouseOut={(e) => e.currentTarget.style.opacity = "1"}
+                onClick={() => {
+                  localStorage.setItem("activeRole", "student");
+                  navigate("/dashboard");
+                }}
+              >
+                🎓 Student Dashboard
+              </button>
+            )}
 
-            <button
-              style={{
-                width: "100%", padding: "0.9rem",
-                background: "linear-gradient(135deg, #7c3aed, #a855f7)",
-                border: "none", borderRadius: 12,
-                color: "#fff", fontSize: "1rem", fontWeight: 600,
-                cursor: "pointer", transition: "opacity 0.2s",
-              }}
-              onMouseOver={(e) => e.currentTarget.style.opacity = "0.9"}
-              onMouseOut={(e) => e.currentTarget.style.opacity = "1"}
-              onClick={() => {
-                localStorage.setItem("activeRole", "mentor");
-                navigate("/mentor");
-              }}
-            >
-              👨‍🏫 Mentor Dashboard
-            </button>
+            {loggedUser?.isMentor && (
+              <button
+                style={{
+                  width: "100%", padding: "0.9rem", marginBottom: loggedUser?.isCompany ? "0.75rem" : 0,
+                  background: "linear-gradient(135deg, #7c3aed, #a855f7)",
+                  border: "none", borderRadius: 12,
+                  color: "#fff", fontSize: "1rem", fontWeight: 600,
+                  cursor: "pointer", transition: "opacity 0.2s",
+                }}
+                onMouseOver={(e) => e.currentTarget.style.opacity = "0.9"}
+                onMouseOut={(e) => e.currentTarget.style.opacity = "1"}
+                onClick={() => {
+                  localStorage.setItem("activeRole", "mentor");
+                  navigate("/mentor");
+                }}
+              >
+                👨‍🏫 Mentor Dashboard
+              </button>
+            )}
+
+            {(loggedUser?.role === "company" || loggedUser?.isCompany) && (
+              <button
+                style={{
+                  width: "100%", padding: "0.9rem",
+                  background: "linear-gradient(135deg, #0891b2, #2563eb)",
+                  border: "none", borderRadius: 12,
+                  color: "#fff", fontSize: "1rem", fontWeight: 600,
+                  cursor: "pointer", transition: "opacity 0.2s",
+                }}
+                onMouseOver={(e) => e.currentTarget.style.opacity = "0.9"}
+                onMouseOut={(e) => e.currentTarget.style.opacity = "1"}
+                onClick={() => {
+                  localStorage.setItem("activeRole", "company");
+                  navigate("/company");
+                }}
+              >
+                🏢 Company Dashboard
+              </button>
+            )}
           </div>
         </div>
       )}

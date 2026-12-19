@@ -1,8 +1,14 @@
 const Notification = require("../models/Notification");
 
+let ioInstance = null;
+
+const setNotificationSocket = (io) => {
+    ioInstance = io || null;
+};
+
 /* ─────────────────────────────────────────────────────────────
    Helper: create a notification (used internally by all controllers)
-   targetRole: "student" | "mentor" | "admin" | null
+   targetRole: "student" | "mentor" | "company" | "admin" | null
    null = legacy / backward compat (shows in all role contexts)
    ───────────────────────────────────────────────────────────── */
 const createNotification = async ({
@@ -15,9 +21,24 @@ const createNotification = async ({
     targetRole = null,
 }) => {
     try {
-        await Notification.create({ user: userId, title, message, type, link, button, targetRole });
+        const created = await Notification.create({
+            user: userId,
+            title,
+            message,
+            type,
+            link,
+            button,
+            targetRole,
+        });
+        if (ioInstance && userId) {
+            ioInstance.to(String(userId)).emit("newNotification", {
+                notification: created.toObject ? created.toObject() : created,
+            });
+        }
+        return created;
     } catch (err) {
         console.error("createNotification error:", err.message);
+        return null;
     }
 };
 
@@ -99,6 +120,7 @@ const deleteNotification = async (req, res) => {
 };
 
 module.exports = {
+    setNotificationSocket,
     createNotification,
     getMyNotifications,
     markAsRead,

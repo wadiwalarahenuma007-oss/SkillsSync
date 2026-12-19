@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { apiUrl } from "../../utils/api";
 import { FaUsers, FaUserCheck, FaGraduationCap, FaStar } from "react-icons/fa";
 import "../../styles/Admin/AdminReports.css";
 
@@ -20,7 +21,7 @@ const AdminReports = () => {
         setLoading(true);
         try {
             const res = await axios.get(
-                `https://skillssync-a4r9.onrender.com/api/admin/reports?period=${p}`,
+                apiUrl(`/api/admin/reports?period=${p}`),
                 { withCredentials: true }
             );
             setData(res.data);

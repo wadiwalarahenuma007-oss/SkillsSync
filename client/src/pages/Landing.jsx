@@ -5,6 +5,7 @@ import HeroVedio from "../assets/bg-HeroClip.mp4"
 import aboutImg from "../assets/aboutimg.png"
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
+import { apiUrl } from "../utils/api";
 
 import "../components/landing/Navbar"
 import Navbar from "../components/landing/Navbar";
@@ -22,20 +23,39 @@ const Landing = () => {
   const toggle = (i) => setOpenIndex(openIndex === i ? -1 : i);
   const [showMore, setShowMore] = useState(false);
 
-  /* ── Dynamic stats from DB ── */
+  /* ── Dynamic stats & career highlights from DB ── */
   const [liveStats, setLiveStats] = useState({
     verifiedStudents: null,
     skillsAvailable: null,
     successfulExchanges: null,
+    activeJobs: null,
     averageRating: null,
   });
+  const [dbTestimonials, setDbTestimonials] = useState([]);
+  const [featuredJobs, setFeaturedJobs] = useState([]);
 
   useEffect(() => {
-    axios.get("https://skillssync-a4r9.onrender.com/api/public/stats")
+    axios.get(apiUrl("/api/public/stats"))
       .then((res) => {
         if (res.data.success) setLiveStats(res.data);
       })
-      .catch(() => {}); // fail silently on landing page
+      .catch(() => {});
+
+    axios.get(apiUrl("/api/public/testimonials"))
+      .then((res) => {
+        if (res.data.success && Array.isArray(res.data.testimonials)) {
+          setDbTestimonials(res.data.testimonials);
+        }
+      })
+      .catch(() => {});
+
+    axios.get(apiUrl("/api/public/career-highlights"))
+      .then((res) => {
+        if (res.data.success && Array.isArray(res.data.jobs)) {
+          setFeaturedJobs(res.data.jobs.slice(0, 6));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   /* Format a count as "N+" string, or "—" while loading */
@@ -67,7 +87,7 @@ const Landing = () => {
     setContactStatus("");
     setContactLoading(true);
     try {
-      const res = await axios.post("https://skillssync-a4r9.onrender.com/api/contact", {
+      const res = await axios.post(apiUrl("/api/contact"), {
         name: contactName,
         email: contactEmail,
         subject: contactSubject,
@@ -547,6 +567,48 @@ glow-box rounded-2xl p-8 shadow-lg transition-all duration-300 hover:-translate-
 
 
 
+      {/* Featured Career Opportunities */}
+      {featuredJobs.length > 0 && (
+        <section className="max-w-6xl px-4 py-12 mx-auto" id="careers">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+            <div>
+              <h2 className="text-3xl font-bold">Career Opportunities</h2>
+              <p className="mt-1 text-slate-600 dark:text-slate-300">
+                Active internships and entry-level roles from verified SkillSync employers.
+              </p>
+            </div>
+            <Link
+              to={user ? "/jobs" : "/register"}
+              className="px-5 py-2.5 text-sm font-semibold text-white rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 hover:brightness-110 transition"
+            >
+              {user ? "Browse All Jobs →" : "Join to Apply →"}
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {featuredJobs.map((job) => (
+              <Link
+                key={job.id}
+                to={user ? `/jobs/${job.id}` : "/login"}
+                className="p-6 transition bg-white border shadow-sm rounded-3xl border-slate-200 hover:border-violet-500/50 dark:bg-slate-800 dark:border-slate-700"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-bold">{job.title}</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{job.companyName}</p>
+                  </div>
+                  <span className="px-3 py-1 text-xs font-semibold rounded-full bg-violet-500/15 text-violet-500 dark:text-violet-300">
+                    {job.employmentType || "Role"}
+                  </span>
+                </div>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                  {job.location || "Flexible"} • {job.workMode || "On-site"} {job.salary ? `• ${job.salary}` : ""}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Student Success Stories */}
       <section className="max-w-6xl px-4 py-16 mx-auto" id="success-story">
 
@@ -554,17 +616,17 @@ glow-box rounded-2xl p-8 shadow-lg transition-all duration-300 hover:-translate-
           Student Success Stories
         </h2>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
 
-          {stories.map((s) => (
+          {(dbTestimonials.length > 0 ? dbTestimonials : stories).map((s) => (
 
             <div
-              key={s.name}
+              key={s.id || s.name}
               className="p-6 bg-white border shadow-lg rounded-4xl border-slate-200 dark:bg-slate-800 dark:border-slate-700"
             >
 
               <p className="mb-4 italic text-slate-600 dark:text-slate-300">
-                "{s.quote}"
+                &ldquo;{s.quote}&rdquo;
               </p>
 
               <p className="font-semibold">
@@ -572,7 +634,7 @@ glow-box rounded-2xl p-8 shadow-lg transition-all duration-300 hover:-translate-
               </p>
 
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {s.college}
+                {s.role || s.college}
               </p>
 
             </div>

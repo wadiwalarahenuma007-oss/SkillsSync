@@ -16,6 +16,7 @@ import {
     RiLoader4Line,
 } from "react-icons/ri";
 import { useAuth } from "../../context/AuthContext";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 
 /* =========================================================
    Star Rating
@@ -94,7 +95,7 @@ const FindMentors = () => {
             setFetchLoading(true);
             setFetchError("");
             try {
-                const res = await axios.get("https://skillssync-a4r9.onrender.com/api/mentors", {
+                const res = await axios.get(apiUrl("/api/mentors"), {
                     withCredentials: true,
                 });
                 setMentors(res.data.mentors || []);
@@ -143,7 +144,7 @@ const FindMentors = () => {
         setSending(true);
         try {
             await axios.post(
-                "https://skillssync-a4r9.onrender.com/api/requests",
+                apiUrl("/api/requests"),
                 {
                     mentorId: selectedMentor._id,
                     message: message.trim(),
@@ -164,9 +165,7 @@ const FindMentors = () => {
     /* ── Avatar helper ── */
     const avatarSrc = (mentor) => {
         if (mentor.profilePicture) {
-            return mentor.profilePicture.startsWith("http")
-                ? mentor.profilePicture
-                : `https://skillssync-a4r9.onrender.com${mentor.profilePicture}`;
+            return resolveAssetUrl(mentor.profilePicture);
         }
         return null;
     };

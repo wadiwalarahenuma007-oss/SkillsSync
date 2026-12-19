@@ -18,6 +18,12 @@ const protect = async (req, res, next) => {
         // User database se nikalo
         req.user = await User.findById(decoded.id).select("-password");
 
+        if (!req.user || req.user.isActive === false) {
+            return res.status(401).json({
+                message: "Not Authorized",
+            });
+        }
+
         next();
 
     } catch (error) {

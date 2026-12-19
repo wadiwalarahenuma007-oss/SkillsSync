@@ -1,6 +1,7 @@
 import React from "react";
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { apiUrl } from "../../utils/api";
 import {
     RiUserLine,
     RiTeamLine,
@@ -94,7 +95,8 @@ const AdminDashboard = () => {
     const fetchDashboard = async () => {
         try {
             const response = await axios.get(
-                "https://skillssync-a4r9.onrender.com/api/admin/dashboard"
+                apiUrl("/api/admin/dashboard"),
+                { withCredentials: true }
             );
             console.log("FULL RESPONSE", response.data);
 console.log("RECENT USERS", response.data.recentUsers);

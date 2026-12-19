@@ -22,7 +22,7 @@ const notificationSchema = new mongoose.Schema(
         // "Requests" | "Accepted" | "System" | "Messages" | "Sessions" | "Achievements"
         type: {
             type: String,
-            enum: ["Requests", "Accepted", "System", "Messages", "Sessions", "Achievements"],
+            enum: ["Requests", "Accepted", "System", "Messages", "Sessions", "Achievements", "Applications", "Interviews"],
             default: "System",
         },
 
@@ -30,7 +30,7 @@ const notificationSchema = new mongoose.Schema(
         // null / missing = legacy (show in all contexts for backward compat)
         targetRole: {
             type: String,
-            enum: ["student", "mentor", "admin", null],
+            enum: ["student", "mentor", "company", "admin", null],
             default: null,
         },
 

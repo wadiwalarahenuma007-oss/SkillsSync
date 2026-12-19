@@ -1,4 +1,4 @@
-const PROD_API_URL = "https://skillssync-a4r9.onrender.com";
+export const PROD_API_URL = "https://skillssync-a4r9.onrender.com";
 
 export const getApiBaseUrl = () => {
   if (import.meta.env.VITE_API_URL) {
@@ -24,7 +24,13 @@ export const apiUrl = (path) => {
 
 export const resolveAssetUrl = (path) => {
   if (!path) return "";
-  if (path.startsWith("http") || path.startsWith("data:")) return path;
-  const clean = path.startsWith("/") ? path : `/${path}`;
+  const cleaned = String(path).trim();
+  if (cleaned.startsWith("data:") || cleaned.startsWith("blob:")) return cleaned;
+  if (cleaned.startsWith("http://localhost:3000/")) {
+    const rel = cleaned.slice("http://localhost:3000".length);
+    return `${API_BASE}${rel}`;
+  }
+  if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) return cleaned;
+  const clean = cleaned.startsWith("/") ? cleaned : `/${cleaned}`;
   return `${API_BASE}${clean}`;
 };

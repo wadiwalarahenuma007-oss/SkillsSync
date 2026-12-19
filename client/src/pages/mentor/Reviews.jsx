@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
+import { apiUrl } from "../../utils/api";
 import "../../styles/Mentor/Reviews.css";
 
 import {
@@ -29,7 +30,7 @@ const MentorReviews = () => {
     const fetchReviews = async () => {
       if (!user?._id) return;
       try {
-        const res = await axios.get(`https://skillssync-a4r9.onrender.com/api/reviews/mentor/${user._id}`, {
+        const res = await axios.get(apiUrl(`/api/reviews/mentor/${user._id}`), {
           withCredentials: true,
         });
         setReviews(res.data.reviews || []);

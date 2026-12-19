@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { apiUrl } from "../../utils/api";
 import {
     RiExchangeLine,
     RiSearchLine,
@@ -21,7 +22,7 @@ const AdminSkillRequests = () => {
         setLoading(true);
         try {
             const { data } = await axios.get(
-                "https://skillssync-a4r9.onrender.com/api/admin/requests",
+                apiUrl("/api/admin/requests"),
                 { withCredentials: true }
             );
             setRequests(data.requests || []);
@@ -35,7 +36,7 @@ const AdminSkillRequests = () => {
     const removeRequest = async (id) => {
         if (!window.confirm("Are you sure you want to delete this request?")) return;
         try {
-            await axios.delete(`https://skillssync-a4r9.onrender.com/api/admin/requests/${id}`, {
+            await axios.delete(apiUrl(`/api/admin/requests/${id}`), {
                 withCredentials: true,
             });
             setRequests((prev) => prev.filter((r) => r._id !== id));

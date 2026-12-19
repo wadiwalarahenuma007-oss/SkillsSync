@@ -2,6 +2,25 @@
 const generateToken = require("../utils/generateToken");
 const MentorApplication = require("../models/MentorApplication");
 
+// Helper to build a safe client-facing user payload without password
+const buildSafeUser = (user) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  isMentor: Boolean(user.isMentor),
+  isCompany: Boolean(user.isCompany),
+  mentorApplicationStatus: user.mentorApplicationStatus,
+  avatar: user.avatar,
+  profilePicture: user.profilePicture,
+  phone: user.phone || "",
+  course: user.course || "",
+  companyName: user.companyName || "",
+  companyWebsite: user.companyWebsite || "",
+  skillCoins: user.skillCoins,
+  completionPercentage: user.completionPercentage,
+});
+
 // ── Register ────────────────────────────────────────────────
 const registerUser = async (req, res) => {
   try {
@@ -10,6 +29,10 @@ const registerUser = async (req, res) => {
       email,
       password,
       role,
+      phone,
+      course,
+      companyName,
+      companyWebsite,
       qualification,
       experience,
       skills,
@@ -20,22 +43,47 @@ const registerUser = async (req, res) => {
       return res.status(400).json({ message: "Please fill all fields" });
     }
 
-    const userExists = await User.findOne({ email });
+    if (String(password).length < 6) {
+      return res
+        .status(400)
+        .json({ message: "Password must be at least 6 characters" });
+    }
+
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const userExists = await User.findOne({ email: normalizedEmail });
     if (userExists) {
       return res.status(400).json({ message: "User already exists" });
     }
 
+    const resolvedRole =
+      role === "mentor" ? "mentor" : role === "company" ? "company" : "student";
+
+    if (resolvedRole === "company" && !String(companyName || "").trim()) {
+      return res.status(400).json({ message: "Please enter company name" });
+    }
+
     const user = await User.create({
-      name,
-      email,
+      name: String(name).trim(),
+      email: normalizedEmail,
       password,
-      role: role === "mentor" ? "mentor" : "student",
-      mentorApplicationStatus: role === "mentor" ? "pending" : "none",
+      role: resolvedRole,
+      mentorApplicationStatus: resolvedRole === "mentor" ? "pending" : "none",
       isMentor: false,
+      isCompany: resolvedRole === "company",
       canTeach: false,
+      phone: phone ? String(phone).trim() : "",
+      course: resolvedRole === "student" && course ? String(course).trim() : "",
+      companyName:
+        resolvedRole === "company" && companyName
+          ? String(companyName).trim()
+          : "",
+      companyWebsite:
+        resolvedRole === "company" && companyWebsite
+          ? String(companyWebsite).trim()
+          : "",
     });
 
-    if (role === "mentor") {
+    if (resolvedRole === "mentor") {
       await MentorApplication.create({
         user: user._id,
         qualification,
@@ -53,9 +101,15 @@ const registerUser = async (req, res) => {
     }
 
     generateToken(res, user._id);
-    res
-      .status(201)
-      .json({ success: true, message: "Account Created Successfully", user });
+    const safeUser = buildSafeUser(user);
+    res.status(201).json({
+      success: true,
+      message:
+        resolvedRole === "company"
+          ? "Company account created successfully"
+          : "Account Created Successfully",
+      user: safeUser,
+    });
   } catch (error) {
     console.log("ERROR =>", error);
     res.status(500).json({ message: error.message, stack: error.stack });
@@ -71,11 +125,28 @@ const loginUser = async (req, res) => {
       return res.status(400).json({ message: "Please fill all fields" });
     }
 
-    const user = await User.findOne({ email }).select("+password");
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail }).select("+password");
     if (!user) {
       return res
         .status(401)
         .json({ success: false, message: "Invalid email or password" });
+    }
+
+    if (user.isActive === false) {
+      return res
+        .status(403)
+        .json({ success: false, message: "Your account has been deactivated." });
+    }
+
+    if (!user.password) {
+      return res
+        .status(401)
+        .json({
+          success: false,
+          message:
+            "This account uses Google Sign-In. Please continue with Google or use Forgot Password to set a password.",
+        });
     }
 
     const isMatch = await user.matchPassword(password);
@@ -104,18 +175,7 @@ const loginUser = async (req, res) => {
 
     generateToken(res, user._id);
 
-    const safeUser = {
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isMentor: user.isMentor,
-      mentorApplicationStatus: user.mentorApplicationStatus,
-      avatar: user.avatar,
-      profilePicture: user.profilePicture,
-      skillCoins: user.skillCoins,
-      completionPercentage: user.completionPercentage,
-    };
+    const safeUser = buildSafeUser(user);
 
     return res
       .status(200)
@@ -128,14 +188,17 @@ const loginUser = async (req, res) => {
 // ── Logout ───────────────────────────────────────────────────
 const logoutUser = (req, res) => {
   const isProduction = process.env.NODE_ENV === "production";
-
-  res.cookie("token", "", {
+  const cookieOpts = {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "none" : "lax",
     path: "/",
     expires: new Date(0),
-  });
+  };
+
+  res.cookie("token", "", cookieOpts);
+  res.cookie("ss_oauth_state", "", cookieOpts);
+  res.cookie("ss_oauth_pending", "", cookieOpts);
 
   res.status(200).json({
     success: true,
@@ -265,6 +328,9 @@ const forgotPassword = async (req, res) => {
 
     // 6. Assign new password — the existing pre('save') bcrypt hook hashes it at salt 12
     user.password = newPassword;
+    if (user.authProvider === "google" || user.googleId) {
+      user.authProvider = "hybrid";
+    }
     await user.save();
 
     return res
@@ -277,6 +343,7 @@ const forgotPassword = async (req, res) => {
 };
 
 module.exports = {
+  buildSafeUser,
   registerUser,
   loginUser,
   getProfile,

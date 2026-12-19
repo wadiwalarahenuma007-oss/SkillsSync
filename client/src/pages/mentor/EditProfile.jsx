@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 import "../../styles/Mentor/EditProfile.css";
 
 import {
@@ -26,8 +27,6 @@ const experienceLevels = [
   { value: "expert",       label: "Expert",       icon: "💎", sub: "7+ yrs"  },
 ];
 
-const API = "https://skillssync-a4r9.onrender.com";
-
 const MentorEditProfile = () => {
   const navigate  = useNavigate();
   const { user, setUser } = useAuth();
@@ -36,8 +35,7 @@ const MentorEditProfile = () => {
   /* ── Derived avatar URL (server path → full URL) ── */
   const getAvatarSrc = (pic) => {
     if (!pic) return null;
-    if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
-    return `${API}${pic}`;
+    return resolveAssetUrl(pic);
   };
 
   /* ── Local form state (pre-filled from user object) ── */
@@ -125,7 +123,7 @@ const MentorEditProfile = () => {
         fd.append("profilePicture", photoFile);
       }
 
-      const res = await fetch(`${API}/api/auth/profile`, {
+      const res = await fetch(apiUrl("/api/auth/profile"), {
         method:      "PUT",
         credentials: "include",
         body:        fd,

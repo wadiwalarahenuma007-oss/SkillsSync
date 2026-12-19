@@ -2,6 +2,8 @@ import { useState } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
+import { useNotifications } from "../../context/NotificationContext";
+import { apiUrl, resolveAssetUrl } from "../../utils/api";
 import LogoutModal from "./LogoutModal";
 import SwitchRoleModal from "./SwitchRoleModal";
 
@@ -24,7 +26,8 @@ import {
   RiLogoutBoxLine,
   RiMoonLine,
   RiSunLine,
-  RiCloseLine
+  RiCloseLine,
+  RiBuildingLine
 } from "react-icons/ri";
 
 import "./MentorSidebar.css";
@@ -84,6 +87,7 @@ const mentorLinks = [
     to: "/mentor/notifications",
     icon: <RiNotification3Line />,
     label: "Notifications",
+    badge: true,
   },
 
 ];
@@ -97,37 +101,45 @@ const MentorSidebar = ({ isOpen, onClose }) => {
   const getAvatarSrc = (user) => {
     const pic = user?.profilePicture || user?.avatar;
     if (!pic) return null;
-    if (pic.startsWith("http") || pic.startsWith("data:")) return pic;
-    return `https://skillssync-a4r9.onrender.com${pic}`;
+    return resolveAssetUrl(pic);
   };
 
   const avatarUrl = getAvatarSrc(user);
+  const { unreadCount } = useNotifications();
 
   /* ── Logout modal state ── */
   const [showLogout, setShowLogout] = useState(false);
 
   /* ── Switch Role modal state ── */
   const [showSwitch, setShowSwitch] = useState(false);
+  const [showCompanySwitch, setShowCompanySwitch] = useState(false);
 
   const confirmLogout = async () => {
     try {
-      await fetch("https://skillssync-a4r9.onrender.com/api/auth/logout", {
+      await fetch(apiUrl("/api/auth/logout"), {
         method: "POST",
         credentials: "include",
       });
     } catch (err) {
       console.error(err);
     } finally {
+      localStorage.removeItem("activeRole");
       setUser(null);
       navigate("/login");
     }
   };
 
-  /* ── Switch to Student: update localStorage then navigate ── */
+  /* ── Switch to Student / Company: update localStorage then navigate ── */
   const confirmSwitchRole = () => {
     setShowSwitch(false);
     localStorage.setItem("activeRole", "student");
     navigate("/dashboard");
+  };
+
+  const confirmSwitchCompany = () => {
+    setShowCompanySwitch(false);
+    localStorage.setItem("activeRole", "company");
+    navigate("/company");
   };
 
   return (
@@ -141,9 +153,19 @@ const MentorSidebar = ({ isOpen, onClose }) => {
       <SwitchRoleModal
         isOpen={showSwitch}
         currentRole="mentor"
+        targetRole="Student"
         onCancel={() => setShowSwitch(false)}
         onConfirm={confirmSwitchRole}
       />
+      {user?.isCompany === true && (
+        <SwitchRoleModal
+          isOpen={showCompanySwitch}
+          currentRole="mentor"
+          targetRole="Company"
+          onCancel={() => setShowCompanySwitch(false)}
+          onConfirm={confirmSwitchCompany}
+        />
+      )}
 
       <aside className={`mentor-sidebar ${isOpen ? "open" : ""}`}>
 
@@ -214,7 +236,18 @@ const MentorSidebar = ({ isOpen, onClose }) => {
             }
           >
             {item.icon}
-            <span>{item.label}</span>
+            <span style={{ flex: 1 }}>{item.label}</span>
+            {item.badge && unreadCount > 0 && (
+              <span style={{
+                minWidth: 18, height: 18, borderRadius: "9999px",
+                background: "#7c3aed", color: "#fff",
+                fontSize: "0.65rem", fontWeight: 700,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                padding: "0 4px",
+              }}>
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
           </NavLink>
         ))}
 
@@ -233,6 +266,16 @@ const MentorSidebar = ({ isOpen, onClose }) => {
           <RiExchangeLine />
           <span>Switch to Student</span>
         </button>
+        {user?.isCompany === true && (
+          <button
+            onClick={() => setShowCompanySwitch(true)}
+            className="mentor-link footer-btn"
+            style={{ color: '#22d3ee' }}
+          >
+            <RiBuildingLine />
+            <span>Switch to Recruiter</span>
+          </button>
+        )}
 
         <button
           onClick={toggleTheme}

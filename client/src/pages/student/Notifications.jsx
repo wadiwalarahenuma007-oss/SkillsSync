@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
 import {
   RiHandHeartLine,
   RiChat3Line,
@@ -13,13 +12,17 @@ import {
   RiMoreLine,
   RiArrowDownSLine,
   RiLoader4Line,
+  RiBriefcaseLine,
+  RiCalendarCheckLine,
 } from "react-icons/ri";
 import "../../styles/Student/Notifications.css";
 import { useTheme } from "../../context/ThemeContext";
-import { useAuth } from "../../context/AuthContext";
+import { useNotifications } from "../../context/NotificationContext";
 
 /* ── Type config — keys match Notification.type in DB ── */
 const typeConfig = {
+  Applications: { icon: <RiBriefcaseLine />, color: "purple" },
+  Interviews: { icon: <RiCalendarCheckLine />, color: "cyan" },
   Requests: { icon: <RiHandHeartLine />, color: "purple" },
   Messages: { icon: <RiChat3Line />, color: "indigo" },
   Sessions: { icon: <RiCalendarEventLine />, color: "cyan" },
@@ -73,29 +76,23 @@ const timeAgo = (dateStr) => {
   return `${days} day${days > 1 ? "s" : ""} ago`;
 };
 
-const TABS = ["All", "Requests", "Accepted", "Messages", "Sessions", "Achievements", "System"];
+const TABS = ["All", "Applications", "Interviews", "Requests", "Accepted", "Messages", "Sessions", "Achievements", "System"];
 
 const Notifications = () => {
   const navigate = useNavigate();
   const { isDark } = useTheme();
-  const { user } = useAuth();
   const colorPalette = isDark ? darkPalette : lightPalette;
 
-  /* ── Determine current role context ─────────────────────────────
-     admin  → always "admin"
-     dual-role user who chose mentor → "mentor"
-     everyone else → "student"
-  ────────────────────────────────────────────────────────────────── */
-  const currentRole = useMemo(() => {
-    if (!user) return "student";
-    if (user.role === "admin") return "admin";
-    const stored = localStorage.getItem("activeRole"); // "mentor" | "student" | null
-    if (stored === "mentor" && user.isMentor) return "mentor";
-    return "student";
-  }, [user]);
+  const {
+    notifications,
+    unreadCount,
+    loading,
+    currentRole,
+    markAsRead,
+    markAllRead: contextMarkAllRead,
+    deleteNotification,
+  } = useNotifications();
 
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("All");
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -114,63 +111,23 @@ const Notifications = () => {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  /* ── Fetch from real API — pass role for server-side filtering ── */
-  const fetchNotifications = async () => {
-    setLoading(true);
-    try {
-      const res = await axios.get(
-        `https://skillssync-a4r9.onrender.com/api/notifications?role=${currentRole}`,
-        { withCredentials: true }
-      );
-      setNotifications(res.data.notifications || []);
-    } catch (err) {
-      console.error("Notifications fetch error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchNotifications(); }, [currentRole]);
-
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-
-  /* ── Mark all read via API ── */
+  /* ── Mark all read via unified context ── */
   const markAllRead = async () => {
     setMenuOpen(false);
-    try {
-      await axios.put(
-        `https://skillssync-a4r9.onrender.com/api/notifications/read-all?role=${currentRole}`,
-        {},
-        { withCredentials: true }
-      );
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    } catch (err) { console.error(err); }
+    await contextMarkAllRead();
   };
 
   /* ── Mark one read + navigate (role-safe) ── */
   const handleAction = async (n) => {
-    try {
-      await axios.put(
-        `https://skillssync-a4r9.onrender.com/api/notifications/${n._id}/read`,
-        {},
-        { withCredentials: true }
-      );
-      setNotifications((prev) =>
-        prev.map((item) => item._id === n._id ? { ...item, isRead: true } : item)
-      );
-    } catch (err) { console.error(err); }
+    if (!n.isRead) {
+      await markAsRead(n._id);
+    }
     if (n.link) navigate(n.link);
   };
 
   /* ── Delete one notification ── */
   const deleteNotif = async (id) => {
-    try {
-      await axios.delete(
-        `https://skillssync-a4r9.onrender.com/api/notifications/${id}`,
-        { withCredentials: true }
-      );
-      setNotifications((prev) => prev.filter(n => n._id !== id));
-    } catch (err) { console.error("Delete notification error:", err); }
+    await deleteNotification(id);
   };
 
   /* ── Filter: tab + search + readFilter + targetRole safety-net ─────────────── */
@@ -385,10 +342,10 @@ const Notifications = () => {
 
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem", marginBottom: "0.25rem" }}>
-                            <h3 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "#e2e8f0" }}>{n.title}</h3>
+                            <h3 style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "var(--text-primary)" }}>{n.title}</h3>
                             {!n.isRead && <span className="notif-new-badge">New</span>}
                           </div>
-                          <p style={{ margin: 0, fontSize: "0.875rem", color: "#94a3b8" }}>{n.message}</p>
+                          <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-secondary)" }}>{n.message}</p>
                           <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "#64748b" }}>{clock}</p>
                         </div>
 

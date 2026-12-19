@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import "../../styles/Student/Profile.css"
 import { useAuth } from '../../context/AuthContext';
+import { apiUrl, resolveAssetUrl } from '../../utils/api';
 // import api from '../../api/axios';
 // import toast from 'react-hot-toast';
 // import { calcCompletion } from '../../utils/profileCompletion';
@@ -54,7 +55,7 @@ const Profile = () => {
 
         const fetchProfile = async () => {
             try {
-                const response = await fetch("https://skillssync-a4r9.onrender.com/api/auth/profile", {
+                const response = await fetch(apiUrl("/api/auth/profile"), {
                     method: "GET",
                     credentials: "include",
                 });
@@ -152,7 +153,7 @@ const Profile = () => {
                     <div style={{ position: 'relative', flexShrink: 0 }}>
                         {profile.profilePicture ? (
                             <img
-                                src={`https://skillssync-a4r9.onrender.com${profile.profilePicture}`}
+                                src={resolveAssetUrl(profile.profilePicture)}
                                 alt={profile.name}
                                 className="avatar"
                                 style={{
@@ -267,7 +268,7 @@ const Profile = () => {
                                 setRefreshing(true);
 
                                 try {
-                                    const response = await fetch("https://skillssync-a4r9.onrender.com/api/auth/profile", {
+                                    const response = await fetch(apiUrl("/api/auth/profile"), {
                                         method: "GET",
                                         credentials: "include",
                                     });

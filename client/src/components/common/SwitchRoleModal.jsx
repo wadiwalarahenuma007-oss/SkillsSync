@@ -11,7 +11,7 @@ import "./LogoutModal.css"; // reuse existing modal CSS
  *   onCancel     – fn()
  *   onConfirm    – fn()   called after user clicks "Switch"
  */
-const SwitchRoleModal = ({ isOpen, currentRole, onCancel, onConfirm }) => {
+const SwitchRoleModal = ({ isOpen, currentRole, targetRole: explicitTarget, onCancel, onConfirm }) => {
   const confirmRef = useRef(null);
 
   /* Auto-focus confirm button + handle Enter/Escape while open */
@@ -28,8 +28,9 @@ const SwitchRoleModal = ({ isOpen, currentRole, onCancel, onConfirm }) => {
 
   if (!isOpen) return null;
 
-  const targetRole   = currentRole === "student" ? "Mentor" : "Student";
-  const currentLabel = currentRole === "student" ? "Student" : "Mentor";
+  const formatLabel = (r) => (r ? r.charAt(0).toUpperCase() + r.slice(1) : "Student");
+  const targetRole = explicitTarget || (currentRole === "student" ? "Mentor" : "Student");
+  const currentLabel = formatLabel(currentRole);
 
   return createPortal(
     <div

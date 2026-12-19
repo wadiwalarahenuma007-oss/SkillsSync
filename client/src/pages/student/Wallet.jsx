@@ -14,6 +14,7 @@ import {
     RiGiftLine,
 } from "react-icons/ri";
 import { useAuth } from "../../context/AuthContext";
+import { apiUrl } from "../../utils/api";
 import "../../styles/Student/Wallet.css";
 
 /* ── Icon map by transaction type ── */
@@ -44,7 +45,7 @@ const Wallet = () => {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const res = await axios.get("https://skillssync-a4r9.onrender.com/api/wallet/transactions", {
+            const res = await axios.get(apiUrl("/api/wallet/transactions"), {
                 withCredentials: true,
             });
             setTransactions(res.data.transactions || []);
